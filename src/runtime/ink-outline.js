@@ -1,7 +1,4 @@
-// Prism Ink Outline Enhancer (Channel 17 companion)
-// Full scrollable turn outline (including virtualized turns via fiber fetchTurns/navigateTo)
-// plus per-turn Token & model breakdown (with optional whole-conversation switcher).
-// 100% ASCII CSS, 0 innerHTML, 0 :has().
+// Prism Ink Outline Enhancer (Ch17): full scrollable turns + per-turn Token breakdown. 0 innerHTML, 0 :has().
 (function (root, factory) {
   const api = factory(root);
   if (root) root.__agPrismInkOutline = api;
@@ -121,18 +118,20 @@
     return s.replace(/[-_]+/g, ' ').replace(/\b([a-z])/g, (_, c) => c.toUpperCase());
   }
 
-  function findNavFiberProps(doc) {
+  function findNavFiber(doc) {
+    let props = null, ctx = null;
     try {
       const nav = doc?.querySelector?.('[data-testid="conversation-navigator"]');
-      if (!nav) return null;
-      const fk = Object.keys(nav).find((k) => k.startsWith('__reactFiber'));
-      if (!fk) return null;
+      const fk = nav && Object.keys(nav).find((k) => k.startsWith('__reactFiber'));
+      if (!fk) return { props, ctx };
       for (let f = nav[fk], d = 0; d < 18 && f; d++, f = f.return) {
         const p = f.memoizedProps;
-        if (p && typeof p === 'object' && (typeof p.fetchTurns === 'function' || Array.isArray(p.turns))) return p;
+        if (!ctx && p?.value && typeof p.value.jumpTo === 'function') ctx = p.value;
+        if (!props && p && typeof p === 'object' && (typeof p.fetchTurns === 'function' || Array.isArray(p.turns))) props = p;
+        if (props && ctx) break;
       }
     } catch {}
-    return null;
+    return { props, ctx };
   }
 
   function findLsClient(doc) {
@@ -313,8 +312,12 @@
     return items;
   }
 
-  function detectActiveTurnNum(pop, items) {
+  function detectActiveTurnNum(pop, items, ctx) {
     if (!items.length) return -1;
+    if (ctx && Number.isFinite(Number(ctx.activeIndex)) && Number(ctx.activeIndex) >= 0) {
+      const n = Number(ctx.activeIndex) + 1;
+      if (n <= items.length) return n;
+    }
     const origAct = pop?.querySelector?.('.ag-cs-nav-outline-list > .ag-cs-nav-outline-item[data-active="1"]');
     const n = origAct ? Number(origAct.getAttribute?.('data-turn-num')) : NaN;
     return Number.isFinite(n) && n > 0 ? n : items[items.length - 1].turnNum;
@@ -455,14 +458,13 @@
         const prev = listEl.querySelector('.ag-ink-nav-item[data-active="1"]');
         if (prev && prev !== btn) prev.removeAttribute('data-active');
         btn.setAttribute('data-active', '1');
-        pop.__agInkActiveTurn = it.turnNum;
-        pop.__agInkHoverTurn = 0;
+        pop.__agInkActiveTurn = it.turnNum; pop.__agInkHoverTurn = 0;
         renderTokenPanel(doc, pop, tokEl);
-        if (props && typeof props.navigateTo === 'function' && Number.isFinite(it.startStepIndex)) {
-          try { props.navigateTo(it.startStepIndex); } catch {}
-        } else if (it.fallbackEl && typeof it.fallbackEl.click === 'function') {
-          try { it.fallbackEl.click(); } catch {}
-        }
+        const lv = findNavFiber(doc), np = lv.props || props;
+        let ok = false;
+        try { if (lv.ctx?.jumpTo) ok = Boolean(lv.ctx.jumpTo(it.turnNum - 1)); } catch {}
+        try { if (!ok && np?.navigateTo && Number.isFinite(it.startStepIndex)) { np.navigateTo(it.startStepIndex); ok = true; } } catch {}
+        try { if (!ok && it.fallbackEl?.click) it.fallbackEl.click(); } catch {}
       });
       listEl.appendChild(btn);
       shown++;
@@ -513,7 +515,7 @@
 
     const { meta, list, tok } = ensureInkContainers(doc, pop);
     const searchInput = pop.querySelector('.ag-cs-nav-outline-search');
-    const props = findNavFiberProps(doc);
+    const { props, ctx } = findNavFiber(doc);
     const convId = resolveConversationId(doc, props);
     if (convId !== lastConvId) { pop.__agInkTokBuckets = null; pop.__agInkActiveTurn = 0; }
     lastConvId = convId;
@@ -524,8 +526,9 @@
       searchInput.addEventListener('input', () => {
         if (!active || destroyed || pop.hidden) return;
         const curItems = pop.__agInkItems || collectFallbackTurns(pop);
-        const curAct = Number(pop.__agInkActiveTurn || detectActiveTurnNum(pop, curItems));
-        renderTurnList(doc, pop, list, meta, tok, curItems, findNavFiberProps(doc), searchInput.value, curAct, false);
+        const live = findNavFiber(doc);
+        const curAct = Number(pop.__agInkActiveTurn || detectActiveTurnNum(pop, curItems, live.ctx));
+        renderTurnList(doc, pop, list, meta, tok, curItems, live.props, searchInput.value, curAct, false);
       });
       searchInput.addEventListener('keydown', (ev) => {
         if (!active || destroyed || pop.hidden || ev.key !== 'Enter') return;
@@ -534,7 +537,6 @@
       }, true);
     }
 
-    const q = searchInput ? searchInput.value : '';
     const titleEl = pop.querySelector('.ag-cs-nav-outline-title');
     const metas = Array.isArray(props?.turns) ? props.turns : [];
     const totalGm = Number(props?.trajectorySlice?.totalGeneratorMetadataLength ?? -1);
@@ -542,7 +544,7 @@
     const cachedBuckets = convId ? tokBucketCache.get(tokKey) : null;
 
     const paint = (items, loading) => {
-      const actNum = Number(pop.__agInkActiveTurn || detectActiveTurnNum(pop, items));
+      const actNum = Number(pop.__agInkActiveTurn || detectActiveTurnNum(pop, items, ctx));
       pop.__agInkActiveTurn = actNum;
       renderTurnList(doc, pop, list, meta, tok, items, props, searchInput ? searchInput.value : '', actNum, loading);
       renderTokenPanel(doc, pop, tok);
@@ -576,9 +578,9 @@
       if (titleEl) titleEl.textContent = '提问导航 · ' + metas.length + ' 轮';
       const cacheKey = convId + '|' + metas.length + '|' + String((metas[metas.length - 1] || {}).startStepIndex ?? '');
       const cached = turnCache.get(cacheKey);
-      if (cached) { pop.__agInkItems = cached; pop.__agInkActiveTurn = detectActiveTurnNum(pop, cached); paint(cached, false); return; }
+      if (cached) { pop.__agInkItems = cached; pop.__agInkActiveTurn = detectActiveTurnNum(pop, cached, ctx); paint(cached, false); return; }
       const fallback = collectFallbackTurns(pop);
-      pop.__agInkItems = fallback; pop.__agInkActiveTurn = detectActiveTurnNum(pop, fallback);
+      pop.__agInkItems = fallback; pop.__agInkActiveTurn = detectActiveTurnNum(pop, fallback, ctx);
       paint(fallback, true);
       const mySeq = ++fetchSeq;
       fetchAllTurns(props).then((allItems) => {
@@ -586,7 +588,7 @@
         if (turnCache.size >= 12) { const old = turnCache.keys().next().value; if (old !== undefined) turnCache.delete(old); }
         turnCache.set(cacheKey, allItems);
         pop.__agInkItems = allItems;
-        if (!pop.hidden) { pop.__agInkActiveTurn = detectActiveTurnNum(pop, allItems); paint(allItems, false); }
+        if (!pop.hidden) { pop.__agInkActiveTurn = detectActiveTurnNum(pop, allItems, findNavFiber(doc).ctx); paint(allItems, false); }
       }).catch(() => {
         if (!destroyed && active && mySeq === fetchSeq && !pop.hidden) paint(fallback, false);
       });
@@ -594,7 +596,7 @@
     }
 
     const fallback = collectFallbackTurns(pop);
-    lastTurnCount = fallback.length; pop.__agInkItems = fallback; pop.__agInkActiveTurn = detectActiveTurnNum(pop, fallback);
+    lastTurnCount = fallback.length; pop.__agInkItems = fallback; pop.__agInkActiveTurn = detectActiveTurnNum(pop, fallback, ctx);
     paint(fallback, false);
   }
 

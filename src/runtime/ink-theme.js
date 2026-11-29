@@ -1,6 +1,4 @@
-// Prism Ink v5 — Hand-Painted Flowing Monochrome Chinese Ink-Wash Theme (Channel 17)
-// Deep pure-black dark scroll + Xuan-paper light scroll artwork, gentle GPU breath, black circular click ink-bloom (0fps idle).
-// 100% Monochrome Ink, 100% ASCII CSS, 0 innerHTML, 0 :has().
+// Prism Ink v5 (Channel 17): dark scroll + Xuan-paper scroll, click ink-bloom, 0 innerHTML, 0 :has().
 (function (root, factory) {
   const api = factory(root);
   if (root) root.__agPrismInkTheme = api;
@@ -23,6 +21,14 @@
       "<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/>" +
       "<feColorMatrix type='saturate' values='0'/></filter>" +
       "<rect width='240' height='240' filter='url(#g)' opacity='1'/></svg>"
+  );
+  const INK_BRUSH_URI = svgUri(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 32' preserveAspectRatio='none'>" +
+      "<path d='M4,18 C28,11 76,9 144,12 C214,15 276,12 346,15 C284,18 214,17 142,17 C78,17 30,21 4,18 Z' fill='#000' opacity='.9'/>" +
+      "<path d='M16,22 C66,19 138,20 206,19 C264,18 312,19 354,17 C308,23 248,24 182,23 C112,22 54,26 16,22 Z' fill='#000' opacity='.78'/>" +
+      "<path d='M18,12 C78,7 166,9 246,8 C288,8 324,10 348,10 C312,12 262,11 206,11 C134,11 66,13 18,12 Z' fill='#000' opacity='.58'/>" +
+      "<path d='M36,26 C108,24 192,26 278,24 C308,23 332,24 344,23 C312,26 254,27 188,27 C124,27 72,28 36,26 Z' fill='#000' opacity='.42'/>" +
+      "<circle cx='336' cy='9' r='1.3' fill='#000' opacity='.65'/><circle cx='350' cy='21' r='1.1' fill='#000' opacity='.55'/><circle cx='316' cy='27' r='.9' fill='#000' opacity='.5'/></svg>"
   );
 
   function hash2(ix, iy) {
@@ -102,37 +108,18 @@
       const curR = 12 + spread * d.maxR;
       const rgb = isLight ? '38,37,34' : '0,0,0';
 
-      // 1) Broad silky outer ink diffusion halo (soft watercolor bleed outward)
-      const haloR = curR * 1.35;
-      const haloG = ctx.createRadialGradient(d.x, d.y, curR * 0.20, d.x, d.y, haloR);
-      const haloA = (isLight ? 0.085 : 0.17) * fade;
-      haloG.addColorStop(0, 'rgba(' + rgb + ',0)');
-      haloG.addColorStop(0.5, 'rgba(' + rgb + ',' + haloA.toFixed(4) + ')');
-      haloG.addColorStop(0.82, 'rgba(' + rgb + ',' + (haloA * 0.36).toFixed(4) + ')');
-      haloG.addColorStop(1, 'rgba(' + rgb + ',0)');
-      ctx.fillStyle = haloG;
-      ctx.beginPath(); ctx.arc(d.x, d.y, haloR, 0, Math.PI * 2); ctx.fill();
-
-      // 2) Main softened black circular ink ring gently blooming outward
-      const ringG = ctx.createRadialGradient(d.x, d.y, curR * 0.24, d.x, d.y, curR);
-      const peakA = (isLight ? 0.20 : 0.42) * fade;
-      ringG.addColorStop(0, 'rgba(' + rgb + ',0)');
-      ringG.addColorStop(0.34, 'rgba(' + rgb + ',' + (peakA * 0.40).toFixed(4) + ')');
-      ringG.addColorStop(0.60, 'rgba(' + rgb + ',' + peakA.toFixed(4) + ')');
-      ringG.addColorStop(0.84, 'rgba(' + rgb + ',' + (peakA * 0.34).toFixed(4) + ')');
-      ringG.addColorStop(1, 'rgba(' + rgb + ',0)');
-      ctx.fillStyle = ringG;
-      ctx.beginPath(); ctx.arc(d.x, d.y, curR, 0, Math.PI * 2); ctx.fill();
-
-      // 3) Subtle dissolving impact center
+      const haloR = curR * 1.35, haloG = ctx.createRadialGradient(d.x, d.y, curR * 0.2, d.x, d.y, haloR), haloA = (isLight ? 0.085 : 0.17) * fade;
+      haloG.addColorStop(0, 'rgba(' + rgb + ',0)'); haloG.addColorStop(0.5, 'rgba(' + rgb + ',' + haloA.toFixed(4) + ')');
+      haloG.addColorStop(0.82, 'rgba(' + rgb + ',' + (haloA * 0.36).toFixed(4) + ')'); haloG.addColorStop(1, 'rgba(' + rgb + ',0)');
+      ctx.fillStyle = haloG; ctx.beginPath(); ctx.arc(d.x, d.y, haloR, 0, Math.PI * 2); ctx.fill();
+      const ringG = ctx.createRadialGradient(d.x, d.y, curR * 0.24, d.x, d.y, curR), peakA = (isLight ? 0.20 : 0.42) * fade;
+      ringG.addColorStop(0, 'rgba(' + rgb + ',0)'); ringG.addColorStop(0.34, 'rgba(' + rgb + ',' + (peakA * 0.4).toFixed(4) + ')');
+      ringG.addColorStop(0.6, 'rgba(' + rgb + ',' + peakA.toFixed(4) + ')'); ringG.addColorStop(0.84, 'rgba(' + rgb + ',' + (peakA * 0.34).toFixed(4) + ')');
+      ringG.addColorStop(1, 'rgba(' + rgb + ',0)'); ctx.fillStyle = ringG; ctx.beginPath(); ctx.arc(d.x, d.y, curR, 0, Math.PI * 2); ctx.fill();
       if (p < 0.38) {
-        const coreA = (1 - p / 0.38) * (isLight ? 0.11 : 0.18);
-        const coreR = 8 + spread * 24;
-        const cg = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, coreR);
-        cg.addColorStop(0, 'rgba(' + rgb + ',' + coreA.toFixed(4) + ')');
-        cg.addColorStop(1, 'rgba(' + rgb + ',0)');
-        ctx.fillStyle = cg;
-        ctx.beginPath(); ctx.arc(d.x, d.y, coreR, 0, Math.PI * 2); ctx.fill();
+        const coreA = (1 - p / 0.38) * (isLight ? 0.11 : 0.18), coreR = 8 + spread * 24, cg = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, coreR);
+        cg.addColorStop(0, 'rgba(' + rgb + ',' + coreA.toFixed(4) + ')'); cg.addColorStop(1, 'rgba(' + rgb + ',0)');
+        ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(d.x, d.y, coreR, 0, Math.PI * 2); ctx.fill();
       }
     }
     ctx.restore();
@@ -226,7 +213,8 @@
       '--ag-prism-ink-feibai-v:linear-gradient(180deg,transparent,rgba(240,237,230,.16) 16%,rgba(240,237,230,.26) 50%,rgba(240,237,230,.12) 84%,transparent);' +
       '--ag-prism-ink-art-op-conv:.78;--ag-prism-ink-art-op-home:.92;--ag-prism-ink-veil-sb:linear-gradient(180deg,rgba(6,6,6,.82),rgba(6,6,6,.70) 55%,rgba(6,6,6,.84));--ag-prism-ink-veil-read:linear-gradient(90deg,transparent 0%,rgba(8,8,7,.46) 11%,rgba(8,8,7,.68) 25%,rgba(8,8,7,.68) 75%,rgba(8,8,7,.46) 89%,transparent 100%);--ag-prism-ink-grain-op:.025;' +
       '--ag-prism-ink-syn-kw:#F5F2EB;--ag-prism-ink-syn-fn:#E2DFD7;--ag-prism-ink-syn-str:#C8C6BE;--ag-prism-ink-syn-num:#D6D4CC;' +
-      '--ag-prism-ink-syn-type:#B5B3AB;--ag-prism-ink-syn-com:#7D7C77;--ag-prism-ink-syn-var:#CECCC4;--ag-prism-ink-syn-del:#9C9A93;}',
+      '--ag-prism-ink-syn-type:#B5B3AB;--ag-prism-ink-syn-com:#7D7C77;--ag-prism-ink-syn-var:#CECCC4;--ag-prism-ink-syn-del:#9C9A93;' +
+      '--sw-c:linear-gradient(90deg,rgba(244,241,234,.42),rgba(218,215,208,.32) 56%,rgba(164,162,155,.16) 86%,transparent);}',
     I + '[data-ag-cs-theme="light"],' + I + '[data-ag-ink-bright="1"]{color-scheme:light!important;' +
       '--ag-prism-ink-abyss:#E5E2DA;--ag-prism-ink-scorched:#F2EFE9;--ag-prism-ink-thick:#FAF8F3;--ag-prism-ink-heavy:#D0CCC2;' +
       '--ag-prism-ink-light:#6D6B65;--ag-prism-ink-clear:#3E3D39;--ag-prism-ink-xuan:#161614;--ag-prism-ink-red:#B51F24;--ag-prism-ink-red-hi:#D43532;--ag-prism-ink-red-lo:#7E1418;' +
@@ -260,14 +248,14 @@
       '--ag-prism-ink-feibai-v:linear-gradient(180deg,transparent,rgba(22,22,20,.16) 16%,rgba(22,22,20,.26) 50%,rgba(22,22,20,.12) 84%,transparent);' +
       '--ag-prism-ink-art-op-conv:.86;--ag-prism-ink-art-op-home:.94;--ag-prism-ink-veil-sb:linear-gradient(180deg,rgba(237,230,216,.84),rgba(237,230,216,.74) 55%,rgba(237,230,216,.86));--ag-prism-ink-veil-read:linear-gradient(90deg,transparent 0%,rgba(244,239,226,.18) 12%,rgba(244,239,226,.34) 28%,rgba(244,239,226,.34) 72%,rgba(244,239,226,.18) 88%,transparent 100%);--ag-prism-ink-grain-op:.042;' +
       '--ag-prism-ink-syn-kw:#0E0E0C;--ag-prism-ink-syn-fn:#242420;--ag-prism-ink-syn-str:#44433E;--ag-prism-ink-syn-num:#34332F;' +
-      '--ag-prism-ink-syn-type:#52504B;--ag-prism-ink-syn-com:#7A7872;--ag-prism-ink-syn-var:#2C2B28;--ag-prism-ink-syn-del:#5C5B56;}',
+      '--ag-prism-ink-syn-type:#52504B;--ag-prism-ink-syn-com:#7A7872;--ag-prism-ink-syn-var:#2C2B28;--ag-prism-ink-syn-del:#5C5B56;' +
+      '--sw-c:linear-gradient(90deg,rgba(24,22,18,.34),rgba(52,48,42,.26) 56%,rgba(96,92,84,.12) 86%,transparent);}',
     I + ' :is(.ag-cs-conv-aura-host,.ag-cs-conv-glow,.ag-cs-prism-rim-cv,.ag-cs-ripple-host,.ag-cs-ripple-canvas,.ag-cs-brand-glow){display:none!important;opacity:0!important;}',
     N + ':is([data-ag-cs-conv-seat="1"],.agy-home):not([data-has-browser-hole="true"]){position:relative!important;overflow:hidden!important;isolation:isolate!important;background-color:var(--ag-prism-ink-canvas-bg,var(--background))!important;background-image:none!important;}',
-    N + '[data-ag-cs-conv-seat="1"]:not([data-has-browser-hole="true"])::before{content:""!important;position:absolute!important;inset:0!important;pointer-events:none!important;z-index:0!important;background-color:transparent!important;background-image:var(--ag-prism-ink-painting,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;opacity:var(--ag-prism-ink-art-op-conv,.78)!important;filter:var(--ag-prism-ink-art-filter,none)!important;}',
+    N + '[data-ag-cs-conv-seat="1"]:not([data-has-browser-hole="true"])::before,' + N + '.agy-home:not([data-has-browser-hole="true"])::before{content:""!important;position:absolute!important;inset:0!important;pointer-events:none!important;z-index:0!important;background-color:transparent!important;background-image:var(--ag-prism-ink-painting,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;opacity:var(--ag-prism-ink-art-op-conv,.78)!important;filter:var(--ag-prism-ink-art-filter,none)!important;}',
+    N + '.agy-home:not([data-has-browser-hole="true"])::before{opacity:var(--ag-prism-ink-art-op-home,.90)!important;}',
     N + '[data-ag-cs-conv-seat="1"]:not([data-has-browser-hole="true"])::after{content:""!important;position:absolute!important;inset:0!important;pointer-events:none!important;z-index:0!important;background:var(--ag-prism-ink-veil-read,none)!important;}',
-    N + '[data-ag-cs-conv-seat="1"]>*{position:relative;z-index:1;}',
-    N + '.agy-home:not([data-has-browser-hole="true"])::before{content:""!important;position:absolute!important;inset:0!important;pointer-events:none!important;z-index:0!important;background-color:transparent!important;background-image:var(--ag-prism-ink-painting,none)!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;opacity:var(--ag-prism-ink-art-op-home,.90)!important;filter:var(--ag-prism-ink-art-filter,none)!important;}',
-    N + '.agy-home>:not(.ag-cs-ripple-host){position:relative;z-index:1;}',
+    N + '[data-ag-cs-conv-seat="1"]>*,' + N + '.agy-home>:not(.ag-cs-ripple-host){position:relative;z-index:1;}',
     N + '[data-testid="sidebar-split"]>div:first-child{background-image:var(--ag-prism-ink-veil-sb),var(--ag-prism-ink-painting,none)!important;background-size:cover,cover!important;background-position:left center,left center!important;background-repeat:no-repeat!important;}',
     N + '.agy-shell:not([data-has-browser-hole="true"]){position:relative;}',
     N + '.agy-shell:not([data-has-browser-hole="true"])::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;opacity:var(--ag-prism-ink-grain-op,.025);background-image:' + INK_GRAIN_URI + ';background-repeat:repeat;background-size:240px 240px;}',
@@ -316,12 +304,36 @@
     I + ' :is([role="tooltip"],.compact-tooltip,.reactTooltipComponenttooltip,.surface-glass,.agy-overlay[data-hover-card-popup]){background-color:var(--ag-cs-popover-bg)!important;background-image:none!important;color:var(--foreground)!important;border:1px solid var(--card-border)!important;box-shadow:0 8px 24px -10px rgba(0,0,0,.38)!important;}',
     I + ' :is([role="tooltip"],.compact-tooltip,.reactTooltipComponenttooltip) :is(span,kbd,div){color:var(--foreground)!important;}',
     I + ' mark,' + I + ' .findMatch{background-color:' + M(20) + '!important;color:var(--foreground)!important;border-radius:2px;}',
-    '@media (prefers-reduced-motion:reduce){' + I + ':not([data-ag-cs-ignore-rm="1"]) :is([data-ag-cs-conv-seat="1"],.agy-home,[data-ag-cs-home-sheet="1"])::before{animation:none!important;transform:none!important;}' + I + ':not([data-ag-cs-ignore-rm="1"]) :is(.agy-aux-tab,.surface-composer-card,[data-testid="send-button"]){transition:none!important;}}',
+    '@keyframes ag-ink-sw{0%{opacity:0;clip-path:inset(0 100% 0 0)}14%{opacity:.96}56%{opacity:.92;clip-path:inset(0 0 0 0)}100%{opacity:0;clip-path:inset(0 0 0 22%)}}',
+    I + ' [data-ag-cs-caustic="1"]:not([data-ag-ink-sweep="1"])::after{display:none!important;animation:none!important;opacity:0!important;}',
+    I + ' [data-ag-ink-sweep="1"]{position:relative!important;overflow:hidden!important;}',
+    I + ' [data-ag-ink-sweep="1"]::after{display:block!important;content:""!important;position:absolute!important;left:2px!important;top:auto!important;bottom:1px!important;height:12px!important;width:min(270px,74%)!important;pointer-events:none;z-index:6;opacity:0;background:var(--sw-c)!important;-webkit-mask:' + INK_BRUSH_URI + ' 0 0/100% 100% no-repeat;mask:' + INK_BRUSH_URI + ' 0 0/100% 100% no-repeat;animation:ag-ink-sw 1.15s cubic-bezier(.22,.82,.32,1) forwards!important;}',
+    '@media (prefers-reduced-motion:reduce){' + I + ':not([data-ag-cs-ignore-rm="1"]) :is([data-ag-cs-conv-seat="1"],.agy-home,[data-ag-cs-home-sheet="1"])::before{animation:none!important;transform:none!important;}' + I + ':not([data-ag-cs-ignore-rm="1"]) [data-ag-ink-sweep="1"]::after{animation:none!important;display:none!important;}' + I + ':not([data-ag-cs-ignore-rm="1"]) :is(.agy-aux-tab,.surface-composer-card,[data-testid="send-button"]){transition:none!important;}}',
     I + '[data-ag-cs-motion="off"] :is(.agy-aux-tab,.surface-composer-card,[data-testid="send-button"]){transition:none!important;}',
+    I + '[data-ag-cs-motion="off"] [data-ag-ink-sweep="1"]::after{animation:none!important;display:none!important;}',
   ].join('\n');
 
-  let attrObserver = null, mountedDoc = null, active = false, destroyed = false;
-  let storedDarkBg = '', storedLightBg = '';
+  let attrObserver = null, causticObserver = null, mountedDoc = null, active = false, destroyed = false, storedDarkBg = '', storedLightBg = '';
+  const sweepTimers = new WeakMap();
+  const triggerInkSweep = (el) => {
+    if (!el || !active || destroyed) return;
+    const prev = sweepTimers.get(el); if (prev) clearTimeout(prev);
+    el.removeAttribute('data-ag-ink-sweep'); void el.offsetWidth; el.setAttribute('data-ag-ink-sweep', '1');
+    sweepTimers.set(el, setTimeout(() => { sweepTimers.delete(el); try { if (el.isConnected) el.removeAttribute('data-ag-ink-sweep'); } catch {} }, 1180));
+  };
+  const bindCausticObserver = (doc) => {
+    if (causticObserver || destroyed || !doc?.body) return;
+    const MO = typeof MutationObserver === 'function' ? MutationObserver : G?.MutationObserver;
+    if (!MO) return;
+    try {
+      causticObserver = new MO((ms) => { if (!active || destroyed) return; for (let i = 0; i < ms.length; i++) { const t = ms[i].target; if (t?.nodeType === 1 && t.getAttribute('data-ag-cs-caustic') === '1') triggerInkSweep(t); } });
+      causticObserver.observe(doc.body, { attributes: true, subtree: true, attributeFilter: ['data-ag-cs-caustic'] });
+    } catch { causticObserver = null; }
+  };
+  const unbindCausticObserver = (doc) => {
+    if (causticObserver) { try { causticObserver.disconnect(); } catch {} causticObserver = null; }
+    try { doc?.querySelectorAll?.('[data-ag-ink-sweep]')?.forEach?.((n) => n.removeAttribute('data-ag-ink-sweep')); } catch {}
+  };
 
   const buildInkCss = () => INK_CSS;
   const isInkActive = (doc, cfg) => (cfg && typeof cfg.palette === 'string' ? cfg.palette === 'ink' : Boolean(doc?.documentElement?.getAttribute?.(PALETTE_ATTR) === 'ink'));
@@ -346,6 +358,7 @@
     else if (st.textContent !== INK_CSS) st.textContent = INK_CSS;
     mountArtStyle(doc);
     bindBloomListener(doc);
+    bindCausticObserver(doc);
     active = true;
     try { getStudio()?.sync?.({ doc, palette: 'ink' }); } catch {}
     try { getOutline()?.sync?.({ doc, palette: 'ink' }); } catch {}
@@ -358,6 +371,7 @@
     try { getStudio()?.sync?.({ doc: d, palette: 'obsidian' }); } catch {}
     try { getOutline()?.sync?.({ doc: d, palette: 'obsidian' }); } catch {}
     unbindBloomListener(d);
+    unbindCausticObserver(d);
     active = false;
   }
 
