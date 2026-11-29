@@ -568,9 +568,11 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     const darkBgPath = path.join(rootDir, 'assets', 'ink-bg-dark.jpg');
     const lightBgPath = path.join(rootDir, 'assets', 'ink-bg-light.jpg');
     const studioPath = path.join(path.dirname(filePath), 'ink-studio.js');
+    const outlinePath = path.join(path.dirname(filePath), 'ink-outline.js');
     const fileEntries = [{ rel: 'src/runtime/ink-theme.js', fullPath: filePath }];
     const sigParts = [getFileSig(filePath)];
     if (fs.existsSync(studioPath)) { fileEntries.push({ rel: 'src/runtime/ink-studio.js', fullPath: studioPath }); sigParts.push(getFileSig(studioPath)); }
+    if (fs.existsSync(outlinePath)) { fileEntries.push({ rel: 'src/runtime/ink-outline.js', fullPath: outlinePath }); sigParts.push(getFileSig(outlinePath)); }
     if (fs.existsSync(darkBgPath)) { fileEntries.push({ rel: 'assets/ink-bg-dark.jpg', fullPath: darkBgPath }); sigParts.push(getFileSig(darkBgPath)); }
     if (fs.existsSync(lightBgPath)) { fileEntries.push({ rel: 'assets/ink-bg-light.jpg', fullPath: lightBgPath }); sigParts.push(getFileSig(lightBgPath)); }
     const sig = sigParts.join('|');
@@ -587,10 +589,11 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       compileFn: () => {
         const coreMin = minifySingleSource(fs.readFileSync(filePath, 'utf8'), { allowMemberProps: false });
         const studioMin = fs.existsSync(studioPath) ? minifySingleSource(fs.readFileSync(studioPath, 'utf8'), { allowMemberProps: false }) : '';
+        const outlineMin = fs.existsSync(outlinePath) ? minifySingleSource(fs.readFileSync(outlinePath, 'utf8'), { allowMemberProps: false }) : '';
         const darkBgUrl = fs.existsSync(darkBgPath) ? 'data:image/jpeg;base64,' + fs.readFileSync(darkBgPath).toString('base64') : '';
         const lightBgUrl = fs.existsSync(lightBgPath) ? 'data:image/jpeg;base64,' + fs.readFileSync(lightBgPath).toString('base64') : '';
         const bgInject = `globalThis.__agPrismInkAssets={d:${serializeJsonForEval(darkBgUrl)},l:${serializeJsonForEval(lightBgUrl)}};`;
-        const minRuntime = bgInject + (studioMin ? studioMin + ';' : '') + coreMin;
+        const minRuntime = bgInject + (studioMin ? studioMin + ';' : '') + (outlineMin ? outlineMin + ';' : '') + coreMin;
         const codeHash = computeHash(minRuntime);
         return { minRuntime, codeHash };
       },
@@ -624,9 +627,11 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     const cleanupInk = () => {
       try { (window.__agPrismInkTheme || globalThis.__agPrismInkTheme)?.destroy?.(); } catch {}
       try { (window.__agPrismInkStudio || globalThis.__agPrismInkStudio)?.destroy?.(); } catch {}
+      try { (window.__agPrismInkOutline || globalThis.__agPrismInkOutline)?.destroy?.(); } catch {}
       try { document.getElementById?.('ag-prism-ink-css')?.remove?.(); } catch {}
       try { document.getElementById?.('ag-prism-ink-art-css')?.remove?.(); } catch {}
       try { document.getElementById?.('ag-prism-ink-studio-css')?.remove?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-outline-css')?.remove?.(); } catch {}
       try { document.getElementById?.('ag-prism-ink-tone-ctrl')?.remove?.(); } catch {}
       try { document.getElementById?.('ag-prism-ink-bar-tip')?.remove?.(); } catch {}
       try { document.getElementById?.('ag-prism-ink-bloom-cv')?.remove?.(); } catch {}
@@ -634,6 +639,8 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       try { delete globalThis.__agPrismInkTheme; } catch {}
       try { delete window.__agPrismInkStudio; } catch {}
       try { delete globalThis.__agPrismInkStudio; } catch {}
+      try { delete window.__agPrismInkOutline; } catch {}
+      try { delete globalThis.__agPrismInkOutline; } catch {}
       try { delete globalThis.__agPrismInkAssets; } catch {}
     };
     const getLiveCfg = () => {

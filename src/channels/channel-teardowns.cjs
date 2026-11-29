@@ -428,9 +428,11 @@ const CONTEXT_MENU_REMOVE_EXPRESSION = `(() => {
 const INK_THEME_REMOVE_EXPRESSION = `(() => {
   try { (window.__agPrismInkTheme || globalThis.__agPrismInkTheme)?.destroy?.(); } catch {}
   try { (window.__agPrismInkStudio || globalThis.__agPrismInkStudio)?.destroy?.(); } catch {}
+  try { (window.__agPrismInkOutline || globalThis.__agPrismInkOutline)?.destroy?.(); } catch {}
   try { document.getElementById?.('ag-prism-ink-css')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-ink-art-css')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-ink-studio-css')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-outline-css')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-ink-tone-ctrl')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-ink-bar-tip')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-ink-bloom-cv')?.remove?.(); } catch {}
@@ -438,6 +440,8 @@ const INK_THEME_REMOVE_EXPRESSION = `(() => {
   try { delete globalThis.__agPrismInkTheme; } catch {}
   try { delete window.__agPrismInkStudio; } catch {}
   try { delete globalThis.__agPrismInkStudio; } catch {}
+  try { delete window.__agPrismInkOutline; } catch {}
+  try { delete globalThis.__agPrismInkOutline; } catch {}
   return { ok: true, status: 'off' };
 })()`;
 

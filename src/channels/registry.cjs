@@ -376,7 +376,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   defineSpec({
     id: 'inkTheme', channelNumber: 17, order: 170, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
     label: 'Prism Ink Theme', configKeys: ['palette', 'ambientIntensity', 'motionLevel'],
-    files: ['src/runtime/ink-theme.js', 'src/runtime/ink-studio.js', 'assets/ink-bg-dark.jpg', 'assets/ink-bg-light.jpg'], mountGlobal: '__agPrismInkTheme',
+    files: ['src/runtime/ink-theme.js', 'src/runtime/ink-studio.js', 'src/runtime/ink-outline.js', 'assets/ink-bg-dark.jpg', 'assets/ink-bg-light.jpg'], mountGlobal: '__agPrismInkTheme',
     respectSkippedByLiveCfg: false, budgetBytes: 480 * 1024,
     probeLines: [
       'hasInkTheme: Boolean((window.__agPrismInkTheme || globalThis.__agPrismInkTheme) && !(window.__agPrismInkTheme || globalThis.__agPrismInkTheme).getState?.()?.destroyed)',

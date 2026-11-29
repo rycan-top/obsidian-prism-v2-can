@@ -8,6 +8,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const cdp = require(path.join(ROOT, 'cdp.js'));
 const inkTheme = require(path.join(ROOT, 'src', 'runtime', 'ink-theme.js'));
 const inkStudio = require(path.join(ROOT, 'src', 'runtime', 'ink-studio.js'));
+const inkOutline = require(path.join(ROOT, 'src', 'runtime', 'ink-outline.js'));
 const i18nExt = require(path.join(ROOT, 'src', 'runtime', 'i18n-ext-beta4.js'));
 
 function createMockDoc(initialPalette = 'obsidian') {
@@ -104,7 +105,84 @@ test('Prism Ink 9-locale i18n and Channel 17 registration', () => {
   const expr = ch.build({ ...cdp.DEFAULT_CONFIG, palette: 'ink' }, { noDiskCache: true });
   assert.ok(expr.includes('__agPrismInkTheme'));
   assert.ok(expr.includes('__agPrismInkStudio'));
+  assert.ok(expr.includes('__agPrismInkOutline'));
   assert.ok(Buffer.byteLength(expr, 'utf8') <= ch.budgetBytes);
+});
+
+test('Prism Ink Outline: 100% ASCII CSS, 0 :has(, turn extraction & token breakdown aggregation', () => {
+  const css = inkOutline.OUTLINE_CSS;
+  assert.equal(/[^\x00-\x7F]/.test(css), false, 'ink-outline CSS must be 100% ASCII');
+  assert.equal(/:has\(/.test(css), false, 'ink-outline CSS must contain 0 :has() selectors');
+  assert.ok(css.includes('.ag-ink-nav-list') && css.includes('overflow-y:auto'));
+  assert.ok(css.includes('.ag-ink-nav-tok') && css.includes('data-ag-ink-bright="1"'));
+
+  assert.equal(inkOutline.fmtTok(0), '0');
+  assert.equal(inkOutline.fmtTok(59437500), '59.4M');
+  assert.equal(inkOutline.fmtTok(398762), '399k');
+  assert.equal(inkOutline.fmtTok(17014), '17k');
+
+  const t1 = inkOutline.extractTurnInfo(
+    {
+      startStepIndex: 12,
+      responsePreview: 'done',
+      firstStep: { step: { case: 'userInput', value: { items: [{ chunk: { case: 'text', value: 'Hello   world' } }], images: [{}] } } },
+    },
+    { startStepIndex: 12, startTimeMs: 1795928666239 },
+    4
+  );
+  assert.equal(t1.turnNum, 5);
+  assert.equal(t1.startStepIndex, 12);
+  assert.equal(t1.text, 'Hello world');
+  assert.equal(t1.hasMedia, true);
+
+  const prevLs = globalThis.localStorage;
+  try {
+    globalThis.localStorage = {
+      getItem: (k) => (k === 'ag-prism:trajRollup.v1' ? JSON.stringify({
+        'conv-1': {
+          cascadeId: 'conv-1',
+          calls: 10,
+          stepCount: 40,
+          days: {
+            '2026-11-29': {
+              calls: 10, input: 1000, output: 500, cacheRead: 9000, cacheWrite: 0, total: 10500,
+              models: {
+                'Model A': { input: 800, output: 400, cacheRead: 8800, cacheWrite: 0, total: 10000, calls: 8 },
+                'Model B': { input: 200, output: 100, cacheRead: 200, cacheWrite: 0, total: 500, calls: 2 },
+              },
+            },
+          },
+        },
+      }) : null),
+    };
+    const tok = inkOutline.loadConversationTokens('conv-1');
+    assert.ok(tok);
+    assert.equal(tok.total, 10500);
+    assert.equal(tok.calls, 10);
+    assert.equal(Math.round(tok.hitPct), 90);
+    assert.equal(tok.models.length, 2);
+    assert.equal(tok.models[0].id, 'Model A');
+  } finally {
+    if (prevLs === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevLs;
+  }
+
+  const buckets = inkOutline.bucketGeneratorMetadataByTurn(
+    [
+      { stepIndices: [1], metadata: { case: 'chatModel', value: { model: 1532, usage: { inputTokens: 1000, outputTokens: 100, thinkingOutputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0 } } } },
+      { stepIndices: [3, 4], metadata: { case: 'chatModel', value: { model: 1401, usage: { inputTokens: 500, outputTokens: 200, cacheReadTokens: 4500, cacheWriteTokens: 0 } } } },
+      { stepIndices: [5], metadata: { case: 'chatModel', value: { model: 1401, usage: { inputTokens: 200, outputTokens: 100, cacheReadTokens: 1800, cacheWriteTokens: 0 } } } },
+    ],
+    [{ startStepIndex: 0 }, { startStepIndex: 2 }],
+    { '1532': 'Gemini 4 Neon (High)', '1401': 'Claude Opus 5.5 (Medium)' }
+  );
+  assert.equal(buckets.byTurn.get(1).total, 1100);
+  assert.equal(buckets.byTurn.get(1).thinking, 40);
+  assert.equal(buckets.byTurn.get(1).modelsList[0].id, 'Gemini 4 Neon (High)');
+  assert.equal(buckets.byTurn.get(2).total, 7300);
+  assert.equal(buckets.byTurn.get(2).calls, 2);
+  assert.equal(buckets.byTurn.get(2).modelsList[0].id, 'Claude Opus 5.5 (Medium)');
+  assert.equal(buckets.session.total, 8400);
 });
 
 test('Prism Ink Studio: 100% ASCII CSS, 0 :has(, 4 ink-wash pigments, zero-jump chart hide & tone slider', () => {

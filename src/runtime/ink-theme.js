@@ -326,6 +326,7 @@
   const buildInkCss = () => INK_CSS;
   const isInkActive = (doc, cfg) => (cfg && typeof cfg.palette === 'string' ? cfg.palette === 'ink' : Boolean(doc?.documentElement?.getAttribute?.(PALETTE_ATTR) === 'ink'));
   const getStudio = () => (G && G.__agPrismInkStudio) || (typeof window !== 'undefined' && window.__agPrismInkStudio) || null;
+  const getOutline = () => (G && G.__agPrismInkOutline) || (typeof window !== 'undefined' && window.__agPrismInkOutline) || null;
 
   function mountArtStyle(doc) {
     if (!doc || !doc.head) return;
@@ -347,6 +348,7 @@
     bindBloomListener(doc);
     active = true;
     try { getStudio()?.sync?.({ doc, palette: 'ink' }); } catch {}
+    try { getOutline()?.sync?.({ doc, palette: 'ink' }); } catch {}
     return true;
   }
 
@@ -354,6 +356,7 @@
     const d = doc || mountedDoc || (typeof document !== 'undefined' ? document : null);
     if (d?.getElementById) { try { d.getElementById(STYLE_ID)?.remove?.(); } catch {} try { d.getElementById(ART_STYLE_ID)?.remove?.(); } catch {} }
     try { getStudio()?.sync?.({ doc: d, palette: 'obsidian' }); } catch {}
+    try { getOutline()?.sync?.({ doc: d, palette: 'obsidian' }); } catch {}
     unbindBloomListener(d);
     active = false;
   }
@@ -391,6 +394,7 @@
     destroyed = true;
     if (attrObserver) { try { attrObserver.disconnect(); } catch {} attrObserver = null; }
     try { getStudio()?.destroy?.(doc || mountedDoc); } catch {}
+    try { getOutline()?.destroy?.(doc || mountedDoc); } catch {}
     unmountStyle(doc);
     mountedDoc = null;
   }
