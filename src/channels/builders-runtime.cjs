@@ -555,6 +555,133 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
   })()`;
   }
 
+  // ── Channel 17: Prism Ink Theme (src/runtime/ink-theme.js) ─────────────────
+  function shouldEnableInkTheme() {
+    return true;
+  }
+
+  function readCompiledInkThemeAssets(opts = null) {
+    const filePath = path.join(rootDir, 'src', 'runtime', 'ink-theme.js');
+    if (!fs.existsSync(filePath)) {
+      return { sig: '', minRuntime: '', codeHash: '' };
+    }
+    const darkBgPath = path.join(rootDir, 'assets', 'ink-bg-dark.jpg');
+    const lightBgPath = path.join(rootDir, 'assets', 'ink-bg-light.jpg');
+    const studioPath = path.join(path.dirname(filePath), 'ink-studio.js');
+    const fileEntries = [{ rel: 'src/runtime/ink-theme.js', fullPath: filePath }];
+    const sigParts = [getFileSig(filePath)];
+    if (fs.existsSync(studioPath)) { fileEntries.push({ rel: 'src/runtime/ink-studio.js', fullPath: studioPath }); sigParts.push(getFileSig(studioPath)); }
+    if (fs.existsSync(darkBgPath)) { fileEntries.push({ rel: 'assets/ink-bg-dark.jpg', fullPath: darkBgPath }); sigParts.push(getFileSig(darkBgPath)); }
+    if (fs.existsSync(lightBgPath)) { fileEntries.push({ rel: 'assets/ink-bg-light.jpg', fullPath: lightBgPath }); sigParts.push(getFileSig(lightBgPath)); }
+    const sig = sigParts.join('|');
+    const cachePath = resolveBundleCachePathOption(opts);
+    const curMem = bundleCache.getChannelMemCache('inkTheme');
+    if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
+      return curMem;
+    }
+    return bundleCache.resolveChannelAssetsWithDiskCache({
+      channelName: 'inkTheme',
+      sig,
+      fileEntries,
+      opts,
+      compileFn: () => {
+        const coreMin = minifySingleSource(fs.readFileSync(filePath, 'utf8'), { allowMemberProps: false });
+        const studioMin = fs.existsSync(studioPath) ? minifySingleSource(fs.readFileSync(studioPath, 'utf8'), { allowMemberProps: false }) : '';
+        const darkBgUrl = fs.existsSync(darkBgPath) ? 'data:image/jpeg;base64,' + fs.readFileSync(darkBgPath).toString('base64') : '';
+        const lightBgUrl = fs.existsSync(lightBgPath) ? 'data:image/jpeg;base64,' + fs.readFileSync(lightBgPath).toString('base64') : '';
+        const bgInject = `globalThis.__agPrismInkAssets={d:${serializeJsonForEval(darkBgUrl)},l:${serializeJsonForEval(lightBgUrl)}};`;
+        const minRuntime = bgInject + (studioMin ? studioMin + ';' : '') + coreMin;
+        const codeHash = computeHash(minRuntime);
+        return { minRuntime, codeHash };
+      },
+      toCacheEntry: (assets, sourceHash) => ({
+        sourceHash,
+        codeHash: assets.codeHash,
+        minRuntime: assets.minRuntime,
+        payloadSha256: sha256Text(`${assets.codeHash}\0${assets.minRuntime}`),
+        updatedAt: Date.now(),
+      }),
+      fromCacheEntry: (entry) => ({
+        minRuntime: entry.minRuntime,
+        codeHash: entry.codeHash,
+      }),
+    });
+  }
+
+  function buildInkThemeChannelExpression(config = null, opts = null) {
+    const { resolvedCfg, resolvedOpts } = unwrapConfigAndOpts(config, opts, ['palette', 'ambientIntensity', 'motionLevel']);
+    const cfg = resolvedCfg && typeof resolvedCfg === 'object' ? reconcileConfigAliases(resolvedCfg) : readConfig();
+    const { minRuntime, codeHash } = readCompiledInkThemeAssets(resolvedOpts);
+    if (!minRuntime || !codeHash) return '';
+
+    const bootCfgJson = serializeJsonForEval(cfg);
+    const hashJson = serializeJsonForEval(codeHash);
+
+    return `(() => {
+  try {
+${CHANNEL_MAIN_FRAME_HOST_GUARD}
+
+    const cleanupInk = () => {
+      try { (window.__agPrismInkTheme || globalThis.__agPrismInkTheme)?.destroy?.(); } catch {}
+      try { (window.__agPrismInkStudio || globalThis.__agPrismInkStudio)?.destroy?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-css')?.remove?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-art-css')?.remove?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-studio-css')?.remove?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-tone-ctrl')?.remove?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-bar-tip')?.remove?.(); } catch {}
+      try { document.getElementById?.('ag-prism-ink-bloom-cv')?.remove?.(); } catch {}
+      try { delete window.__agPrismInkTheme; } catch {}
+      try { delete globalThis.__agPrismInkTheme; } catch {}
+      try { delete window.__agPrismInkStudio; } catch {}
+      try { delete globalThis.__agPrismInkStudio; } catch {}
+      try { delete globalThis.__agPrismInkAssets; } catch {}
+    };
+    const getLiveCfg = () => {
+      try {
+        const st = (window.__agPrism || window.__agClaudeStyle)?.getState?.();
+        return st && st.cfg && typeof st.cfg === 'object' ? st.cfg : null;
+      } catch { return null; }
+    };
+
+    const bootCfg = ${bootCfgJson};
+    const targetHash = ${hashJson};
+    const mountOrReuse = () => {
+      if (needDomMarkerOnReady && !hasDomMarker() && (isPlainHttpLocalhost || !/\\bantigravity\\b/i.test(String(document.title || '')))) {
+        return { ok: false, status: 'skipped-non-host' };
+      }
+      const effectiveCfg = getLiveCfg() || bootCfg;
+      const existing = window.__agPrismInkTheme || globalThis.__agPrismInkTheme;
+      const curAssets = globalThis.__agPrismInkAssets || {};
+      if (existing && !existing.getState?.()?.destroyed && existing.__prismCodeHash === targetHash) {
+        try { existing.sync?.({ doc: document, palette: effectiveCfg?.palette, darkBgUrl: curAssets.d || '', lightBgUrl: curAssets.l || '' }); } catch {}
+        return { ok: true, reused: true, codeHash: targetHash };
+      }
+
+      cleanupInk();
+      ;${minRuntime};
+
+      const mounted = window.__agPrismInkTheme || globalThis.__agPrismInkTheme;
+      const assets = globalThis.__agPrismInkAssets || {};
+      if (mounted && typeof mounted === 'object') {
+        mounted.__prismCodeHash = targetHash;
+        try { window.__agPrismInkTheme = mounted; } catch {}
+        try { globalThis.__agPrismInkTheme = mounted; } catch {}
+      }
+      try { mounted?.sync?.({ doc: document, palette: effectiveCfg?.palette, darkBgUrl: assets.d || '', lightBgUrl: assets.l || '' }); } catch {}
+      return { ok: true, status: 'mounted', codeHash: targetHash };
+    };
+
+    if ((needDomMarkerOnReady || !document.documentElement) && typeof document.addEventListener === 'function') {
+      document.addEventListener('DOMContentLoaded', () => { try { mountOrReuse(); } catch {} }, { once: true });
+      return { ok: true, status: 'deferred', codeHash: targetHash };
+    }
+    return mountOrReuse();
+  } catch (err) {
+    return { ok: false, status: 'error', channel: 'inkTheme', error: String(err && err.message || err).slice(0, 300), stack: String(err && err.stack || '').slice(0, 600) };
+  }
+  })()`;
+  }
+
   return {
     shouldEnableTelemetry,
     buildTelemetryChannelExpression,
@@ -564,6 +691,8 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     buildWorkbenchEnhancerChannelExpression,
     shouldEnableContextMenu,
     buildContextMenuChannelExpression,
+    shouldEnableInkTheme,
+    buildInkThemeChannelExpression,
   };
 }
 

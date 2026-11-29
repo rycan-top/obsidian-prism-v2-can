@@ -140,7 +140,7 @@
   const S_F = O.freeze(mkSp([true, false], false));
 
   const PRISM_SETTINGS_SCHEMA = O.freeze({
-    palette: mkSp(['obsidian', 'host', 'warm'], null, { claude: 'warm' }),
+    palette: mkSp(['obsidian', 'host', 'warm', 'ink'], null, { claude: 'warm' }),
     lightPreset: mkSp(['crystal', 'alabaster']),
     darkAuraStyle: mkSp(['prism', 'neon'], 'prism'),
     accentTone: mkSp(['follow', 'cobalt', 'iris', 'amber', 'mono']),
@@ -1979,6 +1979,7 @@
         if (!isLightTheme && u.lightPresetHintDark) lpText = u.lightPresetHintDark;
         else if (isLightTheme && curPal === 'warm' && u.lightPresetHintWarm) lpText = u.lightPresetHintWarm;
         else if (isLightTheme && curPal === 'host' && u.lightPresetHintHost) lpText = u.lightPresetHintHost;
+        else if (isLightTheme && curPal === 'ink') lpText = u.lightPresetHintInk || G.__agPrismI18nExtBeta4?.getStrings?.(l)?.lightPresetHintInk || lpText;
         if (lpDescEl[K_TC] !== lpText) lpDescEl[K_TC] = lpText;
       }
       const daDescEl = qs(rootEl, '[data-ag-cs-row="darkAura"] [data-k="d"]');
@@ -2402,7 +2403,7 @@
 
           const rowDefs = {};
           for (const r of [
-            RS('palette', [['host', U('optHost')], ['warm', warmLbl], ['obsidian', U('optObsidian')]]),
+            RS('palette', [['host', U('optHost')], ['warm', warmLbl], ['obsidian', U('optObsidian')], ['ink', U('optInk', G.__agPrismI18nExtBeta4?.getStrings?.(lang)?.optInk || 'Prism Ink')]]),
             RS('lightPreset', [['crystal', U('optLightCrystal')], ['alabaster', U('optLightAlabaster')]]),
             RS('accentTone', [['follow', U('optToneFollow')], ['cobalt', U('optToneCobalt')], ['iris', U('optToneIris')], ['amber', U('optToneAmber')], ['mono', U('optToneMono')]]),
             RS('cornerStyle', [['sharp', U('optCornerSharp')], ['balanced', U('optCornerBalanced')], ['soft', U('optCornerSoft')]]),

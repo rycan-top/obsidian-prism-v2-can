@@ -842,7 +842,7 @@ namespace AgyClaudeStyle
         private static readonly string[,] EnumSchemaSpecs = new string[,]
         {
             { "language", "auto", "L" }, { "lang", "auto", "L" },
-            { "palette", "obsidian", "host,obsidian,warm,claude" }, { "lightPreset", "crystal", "crystal,alabaster" },
+            { "palette", "obsidian", "host,obsidian,warm,claude,ink" }, { "lightPreset", "crystal", "crystal,alabaster" },
             { "darkAuraStyle", "prism", "prism,neon" }, { "motionLevel", "ultra", "off,subtle,standard,ultra" },
             { "performanceMode", "balanced", "balanced,performance,quality,auto,eco" }, { "targetFps", "180", "60,120,180,native" },
             { "telemetryModule", "auto", "A" }, { "telemetryQuotaMode", "compact", "compact,both" },

@@ -105,6 +105,7 @@ const {
   EFFORT_SLIDER_REMOVE_EXPRESSION: _dropEffortRemove,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION: _dropWorkbenchRemove,
   CONTEXT_MENU_REMOVE_EXPRESSION: _dropContextMenuRemove,
+  INK_THEME_REMOVE_EXPRESSION: _dropInkThemeRemove,
   getChannelTeardownExpression: _dropGetChannelTeardown,
   ...publicTeardown
 } = teardown;

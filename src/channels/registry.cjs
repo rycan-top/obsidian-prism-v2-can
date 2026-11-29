@@ -373,6 +373,18 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     defaultShouldEnable: (cfg) => cfg?.contextMenu !== false && cfg?.contextMenu !== 'off',
     cfgSig: (cfg) => (cfg?.contextMenu === false || cfg?.contextMenu === 'off' ? 'off' : 'on'),
   }),
+  defineSpec({
+    id: 'inkTheme', channelNumber: 17, order: 170, tier: 'runtime', topLevelPack: true, staticRuntimePack: true,
+    label: 'Prism Ink Theme', configKeys: ['palette', 'ambientIntensity', 'motionLevel'],
+    files: ['src/runtime/ink-theme.js', 'src/runtime/ink-studio.js', 'assets/ink-bg-dark.jpg', 'assets/ink-bg-light.jpg'], mountGlobal: '__agPrismInkTheme',
+    respectSkippedByLiveCfg: false, budgetBytes: 480 * 1024,
+    probeLines: [
+      'hasInkTheme: Boolean((window.__agPrismInkTheme || globalThis.__agPrismInkTheme) && !(window.__agPrismInkTheme || globalThis.__agPrismInkTheme).getState?.()?.destroyed)',
+      "inkThemeCodeHash: String((window.__agPrismInkTheme || globalThis.__agPrismInkTheme)?.__prismCodeHash || '')",
+    ],
+    defaultShouldEnable: () => true,
+    cfgSig: (cfg) => (cfg?.palette === 'ink' ? 'ink' : 'idle'),
+  }),
 ]);
 
 // 从唯一真相源自动派生：磁盘缓存键清单、缓存格式映射、Runtime 下沉通道 ID 清单
@@ -480,6 +492,7 @@ function createChannelRegistry({ builders, readConfig }) {
     bindEntry('effortSlider', builders.shouldEnableEffortSlider, builders.buildEffortSliderChannelExpression),
     bindEntry('workbenchEnhancer', builders.shouldEnableWorkbenchEnhancer, builders.buildWorkbenchEnhancerChannelExpression),
     bindEntry('contextMenu', builders.shouldEnableContextMenu, builders.buildContextMenuChannelExpression),
+    bindEntry('inkTheme', builders.shouldEnableInkTheme, builders.buildInkThemeChannelExpression),
   ]);
 
   const registryById = new Map(CHANNEL_REGISTRY.map((ch) => [ch.id, ch]));

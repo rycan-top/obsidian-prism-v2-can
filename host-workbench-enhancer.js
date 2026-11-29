@@ -532,7 +532,7 @@
       const themeType = isLight ? 'light' : 'dark';
       const pal = ga(html, 'data-ag-cs-palette') || 'obsidian';
       const lp = ga(html, 'data-ag-cs-light-preset') || 'crystal';
-      const effectiveLp = pal === 'warm' || pal === 'claude' ? 'alabaster' : lp;
+      const effectiveLp = pal === 'ink' ? 'ink-light' : pal === 'warm' || pal === 'claude' ? 'alabaster' : lp;
       const themeLabel = isLight ? (pal === 'host' ? 'prism-host-light' : `prism-${effectiveLp}`) : `prism-${pal}`;
       const sig = `${themeType}|${themeLabel}|${sigParts.join(';')}`;
 

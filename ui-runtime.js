@@ -87,7 +87,7 @@ const normPerfMode = (v) => (v === 'eco' || v === 'performance' ? 'performance' 
 
 const normalizeConfigShape = (rawCfg) => {
 const out = { ...(rawCfg || {}) };
-out.palette = pickOf(out.palette === 'claude' ? 'warm' : out.palette, 'host|obsidian|warm', 'obsidian');
+out.palette = pickOf(out.palette === 'claude' ? 'warm' : out.palette, 'host|obsidian|warm|ink', 'obsidian');
 out.motionLevel = pickOf(out.motionLevel, 'off|subtle|standard|ultra', 'ultra');
 out.performanceMode = normPerfMode(out.performanceMode);
 out.targetFps = pickOf(out.targetFps, '60|120|180|native', '180');
@@ -283,7 +283,7 @@ if (l?.contains('theme-dark') || l?.contains('dark') || l?.contains('dark-theme'
 return true;
 };
 
-const getEffectivePalette = () => pickOf(cfg.palette === 'claude' ? 'warm' : cfg.palette, 'obsidian|warm|host', 'obsidian');
+const getEffectivePalette = () => pickOf(cfg.palette === 'claude' ? 'warm' : cfg.palette, 'obsidian|warm|host|ink', 'obsidian');
 const getLightPreset = () => (cfg.lightPreset === 'alabaster' ? 'alabaster' : 'crystal');
 const getMotionLevel = () => pickOf(cfg.motionLevel, 'off|subtle|standard|ultra', 'ultra');
 const getTargetFps = () => pickOf(String(cfg.targetFps || ''), '60|120|180|native', '180');
@@ -806,6 +806,7 @@ if (isFn(W.__agPrismApplyIgnoreReducedMotion)) W.__agPrismApplyIgnoreReducedMoti
 else if (igRm) setAttrIfChanged(html, IR_A, '1'); else clrA(IR_A);
 safe(() => wMod('__agPrismFontCustomizer')?.applyCustomFonts?.(cfg, D));
 safe(() => wMod('__agPrismCssMgr')?.sync?.(cfg));
+safe(() => wMod('__agPrismInkTheme')?.sync?.({ doc: D, palette }));
 syncAbsorbedModules(forceAbsorbed);
 const tv = 'data-ag-prism-thought-view';
 if (getThoughtTranslateMode() === 'off') clrA(tv); else setAttrIfChanged(html, tv, getThoughtView());
@@ -1282,7 +1283,7 @@ streamChoreoCtl.scheduleTransient(() => pill.remove(), 240);
 };
   const formatSettingsSummary = (lang, ui) => {
     const pal = getEffectivePalette(), ml = getMotionLevel();
-    const pL = pal === 'host' ? ui.optHost || 'Host' : pal === 'warm' ? ui.optWarm || 'Alabaster' : ui.optObsidian || 'Obsidian';
+    const pL = pal === 'host' ? ui.optHost || 'Host' : pal === 'warm' ? ui.optWarm || 'Alabaster' : pal === 'ink' ? ui.optInk || W.__agPrismI18nExtBeta4?.getStrings?.(lang)?.optInk || 'Prism Ink' : ui.optObsidian || 'Obsidian';
     const lP = getLightPreset() === 'alabaster' ? ui.optLightAlabaster || 'Warm Alabaster' : ui.optLightCrystal || 'Daylight Crystal';
     const mL = ml === 'off' ? ui.optMotionOff || 'Off' : ml === 'subtle' ? ui.optMotionSubtle || 'Subtle' : ml === 'standard' ? ui.optMotionStandard || 'Standard' : ui.optMotionUltra || 'Ultra';
     return `${pL} · ${lP} · ${mL}`;

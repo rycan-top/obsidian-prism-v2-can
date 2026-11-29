@@ -425,6 +425,22 @@ const CONTEXT_MENU_REMOVE_EXPRESSION = `(() => {
   return { ok: true, status: 'off' };
 })()`;
 
+const INK_THEME_REMOVE_EXPRESSION = `(() => {
+  try { (window.__agPrismInkTheme || globalThis.__agPrismInkTheme)?.destroy?.(); } catch {}
+  try { (window.__agPrismInkStudio || globalThis.__agPrismInkStudio)?.destroy?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-css')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-art-css')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-studio-css')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-tone-ctrl')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-bar-tip')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-ink-bloom-cv')?.remove?.(); } catch {}
+  try { delete window.__agPrismInkTheme; } catch {}
+  try { delete globalThis.__agPrismInkTheme; } catch {}
+  try { delete window.__agPrismInkStudio; } catch {}
+  try { delete globalThis.__agPrismInkStudio; } catch {}
+  return { ok: true, status: 'off' };
+})()`;
+
 const CHANNEL_TEARDOWN_MAP = Object.freeze({
   omni: OMNI_REMOVE_EXPRESSION,
   sidebar: SIDEBAR_REMOVE_EXPRESSION,
@@ -442,6 +458,7 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
   effortSlider: EFFORT_SLIDER_REMOVE_EXPRESSION,
   workbenchEnhancer: WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
   contextMenu: CONTEXT_MENU_REMOVE_EXPRESSION,
+  inkTheme: INK_THEME_REMOVE_EXPRESSION,
 });
 
 module.exports = {
@@ -463,5 +480,6 @@ module.exports = {
   EFFORT_SLIDER_REMOVE_EXPRESSION,
   WORKBENCH_ENHANCER_REMOVE_EXPRESSION,
   CONTEXT_MENU_REMOVE_EXPRESSION,
+  INK_THEME_REMOVE_EXPRESSION,
   CHANNEL_TEARDOWN_MAP,
 };

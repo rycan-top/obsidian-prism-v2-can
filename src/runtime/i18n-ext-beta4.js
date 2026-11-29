@@ -325,6 +325,28 @@
       'Beide (5h + W)',
       'İkisi (5s + Hf)',
     ],
+    optInk: [
+      '墨韵 (Prism Ink)',
+      '墨韻 (Prism Ink)',
+      'Prism Ink',
+      '墨韻 (Prism Ink)',
+      'Prism Ink',
+      'Prism Ink',
+      'Prism Ink',
+      'Prism Ink',
+      'Prism Ink',
+    ],
+    lightPresetHintInk: [
+      '墨韵配色在浅色模式下自动应用宣纸画卷底色',
+      '墨韻配色在淺色模式下自動套用宣紙畫卷底色',
+      'Prism Ink automatically applies Xuan-paper parchment surface in Light mode',
+      '墨韻パレットはライトモードで宣紙調サーフェスを自動適用します',
+      'Prism Ink 팔레트는 라이트 모드에서 선지 질감 표면을 자동 적용합니다',
+      'La paleta Prism Ink aplica automáticamente la superficie de papel Xuan en modo claro',
+      'La palette Prism Ink applique automatiquement la surface papier Xuan en mode clair',
+      'Die Prism-Ink-Palette wendet im hellen Modus automatisch die Xuan-Papier-Oberfläche an',
+      'Prism Ink paleti Açık modda Xuan kağıdı yüzeyini otomatik uygular',
+    ],
   });
 
   function normalizeLocale(lang) {

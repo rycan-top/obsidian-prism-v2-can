@@ -424,7 +424,7 @@ test('installer manifest validators match inject.js, cdp.js, and config.example.
   assert.equal(cdp.DEFAULT_CONFIG.telemetryModule, 'auto');
   assert.equal(cdp.DEFAULT_CONFIG.effortSliderModule, 'auto');
 
-  assert.deepEqual(VALIDATORS.palette, ['host', 'obsidian', 'warm', 'claude']);
+  assert.deepEqual(VALIDATORS.palette, ['host', 'obsidian', 'warm', 'claude', 'ink']);
   assert.deepEqual(VALIDATORS.lightPreset, ['crystal', 'alabaster']);
   assert.deepEqual(VALIDATORS.motionLevel, ['off', 'subtle', 'standard', 'ultra']);
   assert.deepEqual(VALIDATORS.telemetryModule, ['auto', 'on', 'off']);
@@ -2278,6 +2278,7 @@ test('Phase 4A P0: C# CdpClient fixes bundleUnchanged/destroy() and static runti
     'runtime-channels/effortSlider.js',
     'runtime-channels/workbenchEnhancer.js',
     'runtime-channels/contextMenu.js',
+    'runtime-channels/inkTheme.js',
   ];
   assert.deepEqual(staticEntries.map((e) => e.name), expectedNames);
   for (const ent of staticEntries) {
