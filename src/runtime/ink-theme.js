@@ -337,8 +337,9 @@
 
   const buildInkCss = () => INK_CSS;
   const isInkActive = (doc, cfg) => (cfg && typeof cfg.palette === 'string' ? cfg.palette === 'ink' : Boolean(doc?.documentElement?.getAttribute?.(PALETTE_ATTR) === 'ink'));
-  const getStudio = () => (G && G.__agPrismInkStudio) || (typeof window !== 'undefined' && window.__agPrismInkStudio) || null;
-  const getOutline = () => (G && G.__agPrismInkOutline) || (typeof window !== 'undefined' && window.__agPrismInkOutline) || null;
+  const getSub = (k) => (G && G[k]) || (typeof window !== 'undefined' && window[k]) || null;
+  const syncSubs = (doc, pal) => { for (const k of ['__agPrismInkStudio', '__agPrismInkOutline', '__agPrismInkQuota']) { try { getSub(k)?.sync?.({ doc, palette: pal }); } catch {} } };
+  const destroySubs = (doc) => { for (const k of ['__agPrismInkStudio', '__agPrismInkOutline', '__agPrismInkQuota']) { try { getSub(k)?.destroy?.(doc); } catch {} } };
 
   function mountArtStyle(doc) {
     if (!doc || !doc.head) return;
@@ -360,16 +361,14 @@
     bindBloomListener(doc);
     bindCausticObserver(doc);
     active = true;
-    try { getStudio()?.sync?.({ doc, palette: 'ink' }); } catch {}
-    try { getOutline()?.sync?.({ doc, palette: 'ink' }); } catch {}
+    syncSubs(doc, 'ink');
     return true;
   }
 
   function unmountStyle(doc) {
     const d = doc || mountedDoc || (typeof document !== 'undefined' ? document : null);
     if (d?.getElementById) { try { d.getElementById(STYLE_ID)?.remove?.(); } catch {} try { d.getElementById(ART_STYLE_ID)?.remove?.(); } catch {} }
-    try { getStudio()?.sync?.({ doc: d, palette: 'obsidian' }); } catch {}
-    try { getOutline()?.sync?.({ doc: d, palette: 'obsidian' }); } catch {}
+    syncSubs(d, 'obsidian');
     unbindBloomListener(d);
     unbindCausticObserver(d);
     active = false;
@@ -407,8 +406,7 @@
   function destroy(doc) {
     destroyed = true;
     if (attrObserver) { try { attrObserver.disconnect(); } catch {} attrObserver = null; }
-    try { getStudio()?.destroy?.(doc || mountedDoc); } catch {}
-    try { getOutline()?.destroy?.(doc || mountedDoc); } catch {}
+    destroySubs(doc || mountedDoc);
     unmountStyle(doc);
     mountedDoc = null;
   }

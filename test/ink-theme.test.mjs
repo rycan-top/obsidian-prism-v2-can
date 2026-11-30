@@ -9,6 +9,7 @@ const cdp = require(path.join(ROOT, 'cdp.js'));
 const inkTheme = require(path.join(ROOT, 'src', 'runtime', 'ink-theme.js'));
 const inkStudio = require(path.join(ROOT, 'src', 'runtime', 'ink-studio.js'));
 const inkOutline = require(path.join(ROOT, 'src', 'runtime', 'ink-outline.js'));
+const inkQuota = require(path.join(ROOT, 'src', 'runtime', 'ink-quota.js'));
 const i18nExt = require(path.join(ROOT, 'src', 'runtime', 'i18n-ext-beta4.js'));
 
 function createMockDoc(initialPalette = 'obsidian') {
@@ -106,7 +107,50 @@ test('Prism Ink 9-locale i18n and Channel 17 registration', () => {
   assert.ok(expr.includes('__agPrismInkTheme'));
   assert.ok(expr.includes('__agPrismInkStudio'));
   assert.ok(expr.includes('__agPrismInkOutline'));
+  assert.ok(expr.includes('__agPrismInkQuota'));
   assert.ok(Buffer.byteLength(expr, 'utf8') <= ch.budgetBytes);
+});
+
+test('Prism Ink Daily Quota: 100% ASCII CSS, 0 :has(, weekly delta math and cycle reset', () => {
+  const css = inkQuota.QUOTA_CSS;
+  assert.equal(/[^\x00-\x7F]/.test(css), false, 'ink-quota CSS must be 100% ASCII');
+  assert.equal(/:has\(/.test(css), false, 'ink-quota CSS must contain 0 :has() selectors');
+  assert.ok(css.includes('.ag-ink-q-daily') && css.includes('data-ag-ink-bright="1"'));
+
+  const qRes = {
+    response: {
+      groups: [
+        { displayName: 'Gemini Models', buckets: [{ bucketId: 'gemini-weekly', window: 'weekly', remaining: { value: 0.6 }, resetTime: { seconds: 1796293536 } }] },
+        { displayName: 'Claude and GPT models', buckets: [{ bucketId: '3p-weekly', window: 'weekly', remaining: { value: 0.7 }, resetTime: { seconds: 1796391621 } }] },
+      ],
+    },
+  };
+  const uRes = { userStatus: { email: 'Test@Example.com', userTier: { name: 'Google AI Pro' } } };
+  const s1 = inkQuota.extractOfficialQuotaSample(qRes, uRes);
+  assert.equal(s1.accountKey, 'test@example.com');
+  assert.equal(s1.tier, 'Google AI Pro');
+  assert.equal(s1.pools.length, 2);
+
+  const day1 = Date.parse('2026-11-30T12:00:00Z');
+  let store = inkQuota.recordQuotaSample({ version: 1, accounts: {} }, s1, day1);
+  // First baseline sample must not falsely attribute prior week's 40% to today
+  assert.equal(store.accounts['test@example.com'].days['2026-11-30'].gemini || 0, 0);
+
+  // Same weekly cycle: Gemini drops 0.60 -> 0.54 (+6%), Claude drops 0.70 -> 0.68 (+2%)
+  const s2 = { ...s1, pools: [{ ...s1.pools[0], remaining: 0.54 }, { ...s1.pools[1], remaining: 0.68 }] };
+  store = inkQuota.recordQuotaSample(store, s2, day1 + 60000);
+  assert.ok(Math.abs(store.accounts['test@example.com'].days['2026-11-30'].gemini - 0.06) < 1e-5);
+  assert.ok(Math.abs(store.accounts['test@example.com'].days['2026-11-30'].claude_gpt - 0.02) < 1e-5);
+
+  // New weekly cycle reset: resetSec advances +7d, remaining is 0.97 -> +3% used in new cycle
+  const s3 = { ...s1, pools: [{ ...s1.pools[0], remaining: 0.97, resetSec: 1796293536 + 604800 }, s2.pools[1]] };
+  store = inkQuota.recordQuotaSample(store, s3, day1 + 120000);
+  assert.ok(Math.abs(store.accounts['test@example.com'].days['2026-11-30'].gemini - 0.09) < 1e-5);
+
+  const series = inkQuota.buildDaySeries(store.accounts['test@example.com'], 7, day1);
+  assert.equal(series.days.length, 7);
+  assert.equal(series.days[6].isToday, true);
+  assert.ok(Math.abs(series.days[6].sum - 0.11) < 1e-5);
 });
 
 test('Prism Ink Outline: 100% ASCII CSS, 0 :has(, turn extraction & token breakdown aggregation', () => {
@@ -195,4 +239,13 @@ test('Prism Ink Studio: 100% ASCII CSS, 0 :has(, 4 ink-wash pigments, zero-jump 
   assert.equal(inkStudio.setTone(-5, null), 0);
   assert.equal(inkStudio.setTone(50, null), 50);
   assert.equal(inkStudio.getTone(), 50);
+});
+
+test('Prism Ink Rail (Scroll Axis + Cinnabar Seal): high-contrast capsule, vertical axis & active diamond seal', () => {
+  const css = inkQuota.QUOTA_CSS;
+  assert.equal(/[^\x00-\x7F]/.test(css), false, 'rail CSS must be 100% ASCII');
+  assert.equal(/:has\(/.test(css), false, 'rail CSS must contain 0 :has() selectors');
+  assert.ok(css.includes('[data-testid="conversation-navigator"] ol::before'), 'vertical scroll axis line missing');
+  assert.ok(css.includes('.ag-cs-nav-outline-trigger{opacity:1!important'), 'outline trigger high-contrast rule missing');
+  assert.ok(css.includes('span.bg-foreground{border-radius:2px!important;transform:rotate(45deg)!important'), 'cinnabar diamond seal rule missing');
 });

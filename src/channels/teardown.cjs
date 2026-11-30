@@ -79,6 +79,7 @@ const REMOVE_EXPRESSION = `(() => {
     (window.__agPrismInkTheme || globalThis.__agPrismInkTheme)?.destroy?.();
     (window.__agPrismInkStudio || globalThis.__agPrismInkStudio)?.destroy?.();
     (window.__agPrismInkOutline || globalThis.__agPrismInkOutline)?.destroy?.();
+    (window.__agPrismInkQuota || globalThis.__agPrismInkQuota)?.destroy?.();
   } catch (e) {}
   try {
     (window.__agPrismMascotHop || globalThis.__agPrismMascotHop)?.dispose?.();
@@ -205,6 +206,7 @@ const REMOVE_EXPRESSION = `(() => {
   delete window.__agPrismInkTheme;
   delete window.__agPrismInkStudio;
   delete window.__agPrismInkOutline;
+  delete window.__agPrismInkQuota;
   delete window.__agCsI18n;
   delete globalThis.__agSP;
   delete globalThis.__agM;
@@ -222,6 +224,7 @@ const REMOVE_EXPRESSION = `(() => {
   delete globalThis.__agPrismInkTheme;
   delete globalThis.__agPrismInkStudio;
   delete globalThis.__agPrismInkOutline;
+  delete globalThis.__agPrismInkQuota;
   delete globalThis.__agPrismTelemetry;
   delete globalThis.__agPrismEffortSlider;
   delete globalThis.__agPrismThought;
