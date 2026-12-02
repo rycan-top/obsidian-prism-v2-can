@@ -235,10 +235,58 @@ test('Prism Ink Studio: 100% ASCII CSS, 0 :has(, 4 ink-wash pigments, zero-jump 
   assert.equal(/:has\(/.test(css), false, 'ink-studio CSS must contain 0 :has() selectors');
   assert.ok(css.includes('--ag-ink-blue-h') && css.includes('--ag-ink-purp-h') && css.includes('--ag-ink-orng-h') && css.includes('--ag-ink-yell-h'));
   assert.ok(css.includes('.ag-cs-home-chart :is(.ag-cs-home-chart-plot,.ag-cs-home-chart-axis){display:none!important;}'));
+  assert.ok(css.includes('left:50%;transform:translateX(-50%)'), 'tone pill CSS must default to top-center');
+  assert.equal(css.includes('right:112px'), false, 'tone pill CSS must not hardcode right:112px over titlebar toolbar');
   assert.equal(inkStudio.setTone(120, null), 100);
   assert.equal(inkStudio.setTone(-5, null), 0);
   assert.equal(inkStudio.setTone(50, null), 50);
   assert.equal(inkStudio.getTone(), 50);
+
+  // Smart titlebar centering avoids both breadcrumb and right toolbar (e.g. update button)
+  const makeMockLayoutDoc = ({ barLeft, barRight, bcRight, tbLeft, vw = 1240 }) => {
+    const bc = { getBoundingClientRect: () => ({ left: barLeft + 8, right: bcRight, top: 6, height: 28, width: bcRight - (barLeft + 8) }) };
+    const bar = {
+      getBoundingClientRect: () => ({ left: barLeft, right: barRight, top: 0, height: 40, width: barRight - barLeft }),
+      querySelector: () => bc,
+      children: [bc],
+    };
+    const tb = {
+      parentElement: bar,
+      getBoundingClientRect: () => ({ left: tbLeft, right: barRight, top: 6, height: 28, width: barRight - tbLeft }),
+    };
+    bar.children.push(tb);
+    return { defaultView: { innerWidth: vw }, querySelector: (s) => (s.includes('pane-titlebar-toolbar') ? tb : null) };
+  };
+  const normalPos = inkStudio.computeToneCenter(makeMockLayoutDoc({ barLeft: 257, barRight: 1240, bcRight: 512, tbLeft: 1035 }), { offsetWidth: 94, offsetHeight: 26 });
+  assert.equal(normalPos.left, 749);
+  assert.equal(normalPos.top, 7);
+  const tightPos = inkStudio.computeToneCenter(makeMockLayoutDoc({ barLeft: 257, barRight: 1100, bcRight: 680, tbLeft: 890 }), { offsetWidth: 94, offsetHeight: 26 });
+  assert.ok(tightPos.left - 47 >= 692 && tightPos.left + 47 <= 878, `tight gap position ${tightPos.left} must clear breadcrumb and toolbar`);
+
+  // Home page with empty flex-1 spacer stretching to toolbar (no breadcrumb) must center in main pane, never overlap update button
+  const emptySpacer = { textContent: '', getBoundingClientRect: () => ({ left: 257, right: 1100, top: 6, height: 28, width: 843 }) };
+  const homeBar = { getBoundingClientRect: () => ({ left: 257, right: 1240, top: 0, height: 40, width: 983 }), querySelector: () => null, children: [emptySpacer] };
+  const homeTb = { parentElement: homeBar, getBoundingClientRect: () => ({ left: 1104, right: 1240, top: 6, height: 28, width: 136 }) };
+  homeBar.children.push(homeTb);
+  const homeSpacerPos = inkStudio.computeToneCenter({ defaultView: { innerWidth: 1240 }, querySelector: (s) => (s.includes('pane-titlebar-toolbar') ? homeTb : null) }, { offsetWidth: 94, offsetHeight: 26 });
+  assert.equal(homeSpacerPos.left, 749, 'empty flex-1 spacer must not push Ink pill onto right update button');
+
+  // Narrow right-corner bar wrapper on home must expand to .agy-home span and clear app-update-button
+  const narrowBar = { getBoundingClientRect: () => ({ left: 1090, right: 1240, top: 0, height: 40, width: 150 }), querySelector: () => null, children: [] };
+  const narrowTb = { parentElement: narrowBar, getBoundingClientRect: () => ({ left: 1196, right: 1240, top: 6, height: 28, width: 44 }) };
+  narrowBar.children.push(narrowTb);
+  const updateBtn = { getBoundingClientRect: () => ({ left: 1095, right: 1192, top: 8, height: 24, width: 97, bottom: 32 }) };
+  const homePane = { getBoundingClientRect: () => ({ left: 257, right: 1240, top: 0, height: 800, width: 983 }) };
+  const narrowDoc = {
+    defaultView: { innerWidth: 1240 },
+    querySelector: (s) => (s.includes('pane-titlebar-toolbar') ? narrowTb : s.includes('.agy-home') ? homePane : null),
+    querySelectorAll: (s) => (s.includes('app-update-button') ? [narrowTb, updateBtn] : []),
+  };
+  const narrowPos = inkStudio.computeToneCenter(narrowDoc, { offsetWidth: 94, offsetHeight: 26 });
+  assert.equal(narrowPos.left, 749, 'narrow right-corner bar must center in .agy-home span');
+  assert.ok(narrowPos.left + 47 <= 1095 - 12, 'Ink pill must stay strictly left of app-update-button');
+
+  assert.equal(inkStudio.computeToneCenter({ querySelector: () => null }, { offsetWidth: 94, offsetHeight: 26 }), null);
 });
 
 test('Prism Ink Rail (Scroll Axis + Cinnabar Seal): high-contrast capsule, vertical axis & active diamond seal', () => {

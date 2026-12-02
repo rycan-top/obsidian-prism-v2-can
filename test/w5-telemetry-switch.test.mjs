@@ -826,3 +826,123 @@ test('W6-Footer-UX: decoupled footerTier/barTier 6-tier layout, compact vs both 
     ctrl.destroy();
   }
 });
+
+test('Home composer dual-quota display: mounts data-home="1" showing 5h + weekly simultaneously, follows home model picker, and keeps external bar hidden', async () => {
+  const env = createSwitchMockEnv({ initialCid: null });
+  // Replace conversation view with .agy-home containing a composer footer & model trigger
+  env.convView.remove();
+  env.win.location.pathname = '/';
+  env.win.location.href = 'https://app.local/';
+
+  const home = env.doc.createElement('div');
+  home.className = 'agy-home';
+  const greeting = env.doc.createElement('div');
+  greeting.setAttribute('data-testid', 'home-greeting');
+  const homeBox = env.doc.createElement('div');
+  homeBox.setAttribute('data-testid', 'agent-input-box');
+  const homeFooter = env.doc.createElement('div');
+  homeFooter.className = 'agy-composer-footer';
+  let homeFooterW = 760;
+  homeFooter.getBoundingClientRect = () => ({ left: 0, top: 0, width: homeFooterW, height: 30, right: homeFooterW, bottom: 30 });
+  const leftCluster = env.doc.createElement('div');
+  const modelBtn = env.doc.createElement('button');
+  modelBtn.setAttribute('data-testid', 'model-selector-trigger');
+  modelBtn.textContent = '10Ne Gemini 4 Neon High';
+  leftCluster.appendChild(modelBtn);
+  const rightCluster = env.doc.createElement('div');
+  homeFooter.appendChild(leftCluster);
+  homeFooter.appendChild(rightCluster);
+  homeBox.appendChild(homeFooter);
+  home.appendChild(greeting);
+  home.appendChild(homeBox);
+  env.body.appendChild(home);
+
+  const extBar = env.doc.createElement('div');
+  extBar.id = 'ag-pulse-status-bar';
+  homeFooter.appendChild(extBar);
+
+  const future5h = Date.now() + 2 * 3600 * 1000;
+  const futureWeek = Date.now() + 4 * 86400 * 1000;
+  const reqInputs = [];
+  env.win.__agPrismMetricsCall = (payloadStr) => {
+    const req = JSON.parse(payloadStr);
+    reqInputs.push(req.input);
+    env.win.__agPrismMetricsResolve?.(req.id, {
+      connection: 'live',
+      speed: null,
+      groups: [
+        {
+          id: 'gemini',
+          name: 'Gemini',
+          windows: {
+            '5h': { available: true, remaining: 0.93, resetAt: future5h },
+            weekly: { available: true, remaining: 0.81, resetAt: futureWeek },
+          },
+        },
+        {
+          id: 'claude',
+          name: 'Claude',
+          windows: {
+            '5h': { available: true, remaining: 0.42, resetAt: future5h },
+            weekly: { available: true, remaining: 0.25, resetAt: futureWeek },
+          },
+        },
+      ],
+    });
+  };
+
+  const ctrl = inlineMod.createTelemetryController({ window: env.win, document: env.doc });
+  try {
+    // Even with telemetryModule='auto' and telemetryQuotaMode='compact', home mounts immediately showing BOTH 5h & weekly
+    ctrl.sync({ telemetryModule: 'auto', telemetryQuotaMode: 'compact', language: 'zh-CN' });
+    await ctrl.refresh();
+
+    assert.equal(ctrl.getState().mountedFallback, true);
+    assert.equal(extBar.getAttribute('data-ag-prism-hidden'), '1', 'external bar must remain hidden on home');
+
+    const bar = env.doc.getElementById('ag-prism-pulse-bar');
+    assert.ok(bar, 'home composer must mount #ag-prism-pulse-bar');
+    assert.equal(bar.parentElement, homeFooter);
+    assert.equal(bar.getAttribute('data-home'), '1');
+    assert.equal(bar.getAttribute('data-quota-mode'), 'both');
+
+    const sr = bar.shadowRoot;
+    const fChip = sr.querySelector('[data-card="five"]');
+    const wChip = sr.querySelector('[data-card="week"]');
+    assert.equal(fChip.hidden, false, 'home must show 5h chip simultaneously');
+    assert.equal(wChip.hidden, false, 'home must show weekly chip simultaneously');
+    assert.equal(sr.getElementById('five-balance').textContent, '93%');
+    assert.equal(sr.getElementById('week-balance').textContent, '81%');
+    assert.equal(sr.getElementById('context-model').textContent, '10Ne Gemini 4 Neon High');
+
+    const css = sr.querySelector('style')?.textContent || '';
+    assert.ok(css.includes(':host([data-home="1"])'), 'shadow CSS must hide non-quota chips & card sections in home mode');
+    assert.ok(reqInputs.some((i) => i.conversationId === null && i.selectLatest === false), 'home refresh must request lightweight quota snapshot without latest conv trajectory');
+
+    // Narrow home footer (<530px) must keep data-t="0" on home bar so quota chips never collapse
+    const ro = env.ros[0];
+    assert.ok(ro);
+    homeFooterW = 420;
+    ro.cb([{ borderBoxSize: [{ inlineSize: 420 }] }]);
+    assert.equal(homeFooter.getAttribute('data-t'), '1');
+    assert.equal(bar.getAttribute('data-t'), '0');
+
+    // Switching model picker on home updates displayed quota family immediately
+    modelBtn.textContent = 'Claude Opus 5.5';
+    for (const mo of env.mos) mo.cb([{ type: 'childList', target: modelBtn, addedNodes: [], removedNodes: [] }]);
+    assert.equal(sr.getElementById('five-balance').textContent, '42%');
+    assert.equal(sr.getElementById('week-balance').textContent, '25%');
+    assert.equal(wChip.getAttribute('data-warn'), '1');
+    assert.equal(sr.getElementById('context-model').textContent, 'Claude Opus 5.5');
+
+    // Clicking home quota chip opens detail card
+    const xCard = sr.getElementById('context-card');
+    assert.equal(xCard.hidden, true);
+    fChip.dispatchEvent({ type: 'click' });
+    assert.equal(xCard.hidden, false);
+    assert.match(sr.getElementById('context-five-quota').textContent, /^42% · /);
+    assert.match(sr.getElementById('context-week-quota').textContent, /^25% · /);
+  } finally {
+    ctrl.destroy();
+  }
+});
