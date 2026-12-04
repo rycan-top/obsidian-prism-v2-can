@@ -118,7 +118,13 @@ export class MetricsStore {
     const cdpPort = opts.cdpPort ?? opts.debugPort ?? null;
     const client = isClientInstance
       ? clientOrOpts
-      : (opts.client || new AntigravityClient({ ...(cdpPort ? { cdpPort } : {}), ...(typeof opts.rendererRpc === 'function' ? { rendererRpc: opts.rendererRpc } : {}), ...(opts.dataDir ? { paths: () => platformPaths({ dataDir: resolvedDataDir }) } : {}) }));
+      : (opts.client || new AntigravityClient({
+          ...(cdpPort ? { cdpPort } : {}),
+          ...(typeof opts.rendererRpc === 'function' ? { rendererRpc: opts.rendererRpc } : {}),
+          ...(opts.disableCsrfProcessScan !== undefined ? { disableCsrfProcessScan: opts.disableCsrfProcessScan } : {}),
+          ...(opts.quotaCooldownMs !== undefined ? { quotaCooldownMs: opts.quotaCooldownMs } : {}),
+          ...(opts.dataDir ? { paths: () => platformPaths({ dataDir: resolvedDataDir }) } : {}),
+        }));
     if (cdpPort && typeof client.setCdpPort === 'function') client.setCdpPort(cdpPort);
 
     const history = opts.history || new SessionHistory(join(resolvedDataDir, 'history-v1'));
@@ -181,6 +187,7 @@ export class MetricsStore {
   quota = null;
   quotaAt = 0;
   quotaPending = null;
+  account = null;
   identity = null;
   serverPid = null;
   summaries = [];
@@ -244,6 +251,7 @@ export class MetricsStore {
       const user = await this.client.call('GetUserStatus');
       if (!this.owned() || epoch !== this.epoch) throw new Error('后台已重新连接，请等待刷新');
       const email = user.userStatus?.email;
+      const tier = String(user.userStatus?.userTier?.name || user.userStatus?.planStatus?.planInfo?.planName || '').trim();
       const identity = email ? createHash('sha256').update(email).digest('hex') : null;
       if (identity !== this.identity) {
         this.background?.reset();
@@ -252,12 +260,14 @@ export class MetricsStore {
         this.client.resetTrajectories?.();
         this.quota = null;
         this.quotaAt = 0;
+        this.account = null;
         this.sessions.clear();
         this.summaries = [];
         this.summariesAt = 0;
         this.clearUsagePersistenceErrors();
       }
       this.identity = identity;
+      this.account = email || tier ? { email: typeof email === 'string' ? email : '', tier } : null;
       let primaryQuota = null;
       let quotaErr = null;
       try {
@@ -525,6 +535,7 @@ export class MetricsStore {
         this.transcripts?.reset();
         this.quota = null;
         this.quotaAt = 0;
+        this.account = null;
         this.sessions.clear();
         this.identity = null;
         this.summaries = [];
@@ -578,6 +589,7 @@ export class MetricsStore {
       serverTime: new Date().toISOString(),
       quotaUpdatedAt: this.quotaAt ? new Date(this.quotaAt).toISOString() : null,
       groups: this.quota || [],
+      account: this.account || null,
       speed,
       conversations: includeConversations === false ? [] : this.summaries,
       persistenceError: this.persistenceError,

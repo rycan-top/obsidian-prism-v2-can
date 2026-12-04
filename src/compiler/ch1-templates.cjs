@@ -414,7 +414,7 @@ function createCh1Templates({
 
       const ensureUsage = () => T(() => {
         const cur = W.__agPrismUsageBridge;
-        if (cur?.__prismBridgeReady && isF(cur.listSummaries)) return;
+        if (cur?.__prismBridgeReady && isF(cur.listSummaries) && isF(cur.exportLedger) && isF(cur.getTurnUsage)) return;
         T(() => cur?.dispose?.());
         const fu = (x) => ({ ok: false, records: [], summaries: [], ...x });
         const c = mkRpc('__agPrismUsageCall', 12, () => fu({ timeout: true }), (e, b) => fu(b ? { busy: true } : { error: e }), fu({ disposed: true }));
@@ -423,6 +423,10 @@ function createCh1Templates({
           __prismBridgeReady: true, isOnline: () => isF(W.__agPrismUsageCall),
           fetchBatch: (o, ms = 18000) => (isO(o) && !Array.isArray(o) ? rpc({ action: o.action || 'fetch-batch', items: Array.isArray(o.items) ? o.items : [], includeSummaries: !!o.includeSummaries }, ms) : rpc({ action: 'fetch-batch', items: Array.isArray(o) ? o : [] }, ms)),
           listSummaries: (ms = 12000) => rpc({ action: 'list-summaries', items: [], includeSummaries: true }, ms),
+          getTurnUsage: (cid, ms = 12000) => rpc({ action: 'get-turn-usage', cascadeId: String(cid || '') }, ms),
+          exportLedger: (sc = 'local', ms = 12000) => rpc({ action: 'export-ledger', scopeKey: sc }, ms),
+          importLedger: (ledger, sc = 'local', ms = 20000) => rpc({ action: 'import-ledger', scopeKey: sc, ledger }, ms),
+          syncLedgerDir: (sc = 'local', o, ms = 15000) => rpc({ action: 'sync-ledger-dir', scopeKey: sc, force: true, ...(isS(o) ? { syncDir: o } : isO(o) ? o : {}) }, typeof o === 'number' ? o : ms),
           resolve: c.resolve, dispose: c.dispose,
         };
         W.__agPrismUsageBridge = b; W.__agPrismUsageResolve = c.resolve;

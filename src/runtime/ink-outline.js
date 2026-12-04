@@ -81,7 +81,7 @@
   let bodyObs = null, popObs = null, observedPop = null;
   let tokCollapsed = false, tokScope = 'turn';
   let fetchSeq = 0, tokSeq = 0, lastConvId = '', lastTurnCount = 0;
-  let cachedLs = null, modelLabelMap = null, modelLabelPromise = null;
+  let modelLabelMap = null;
   const turnCache = new Map();
   const tokBucketCache = new Map();
   const boundSearchInputs = new WeakSet();
@@ -134,51 +134,7 @@
     return { props, ctx };
   }
 
-  function findLsClient(doc) {
-    if (cachedLs && typeof cachedLs.getCascadeTrajectory === 'function') return cachedLs;
-    try {
-      const ref = G?.__agPrismLsRef;
-      const v = ref ? (typeof ref.deref === 'function' ? ref.deref() : ref.value || ref) : null;
-      if (v && typeof v.getCascadeTrajectory === 'function') return (cachedLs = v);
-    } catch {}
-    try {
-      const root = doc?.getElementById?.('root') || doc?.body;
-      const fk = root && Object.keys(root).find((k) => k.startsWith('__reactContainer$') || k.startsWith('__reactFiber$'));
-      if (!fk || !root[fk]) return null;
-      const q = [root[fk]], seen = new Set();
-      for (let qi = 0; qi < q.length && qi < 4000; qi++) {
-        const f = q[qi];
-        if (!f || seen.has(f)) continue;
-        seen.add(f);
-        const v = f.memoizedProps && f.memoizedProps.value;
-        if (v && typeof v === 'object' && typeof v.getCascadeTrajectory === 'function') return (cachedLs = v);
-        if (f.child) q.push(f.child);
-        if (f.sibling) q.push(f.sibling);
-      }
-    } catch {}
-    return null;
-  }
 
-  async function ensureModelLabels(ls) {
-    if (modelLabelMap) return modelLabelMap;
-    if (modelLabelPromise) return modelLabelPromise;
-    if (!ls || typeof ls.getUserStatus !== 'function') return {};
-    modelLabelPromise = (async () => {
-      const map = {};
-      try {
-        const us = await ls.getUserStatus({});
-        const cfgs = us?.userStatus?.cascadeModelConfigData?.clientModelConfigs || [];
-        for (let i = 0; i < cfgs.length; i++) {
-          const c = cfgs[i], id = c?.modelOrAlias?.choice?.value ?? c?.modelOrAlias?.value ?? c?.modelOrAlias?.model;
-          if (id != null && c?.label) map[String(id)] = String(c.label);
-        }
-        modelLabelMap = map;
-      } catch {}
-      modelLabelPromise = null;
-      return modelLabelMap || map;
-    })();
-    return modelLabelPromise;
-  }
 
   function resolveConversationId(doc, props) {
     if (props && typeof props.conversationId === 'string' && props.conversationId) return props.conversationId;
@@ -243,7 +199,7 @@
       const cm = (gm?.metadata?.case === 'chatModel' && gm.metadata.value) || gm?.metadata?.value || gm?.chatModel;
       const u = cm?.usage || cm?.retryInfos?.[cm.retryInfos.length - 1]?.usage || gm?.usage;
       if (!u) continue;
-      const modelName = prettyModelSlug(cm?.model ?? u?.model ?? gm?.plannerConfig?.planModel ?? gm?.plannerConfig?.modelName ?? '', labels);
+      const modelName = (typeof cm?.modelDisplayName === 'string' && cm.modelDisplayName.trim()) || prettyModelSlug(cm?.model ?? u?.model ?? gm?.plannerConfig?.planModel ?? gm?.plannerConfig?.modelName ?? '', labels);
       if (!addUsage(session, u, modelName)) continue;
 
       const sIndices = Array.isArray(gm?.stepIndices) ? gm.stepIndices : [];
@@ -501,11 +457,17 @@
   }
 
   async function fetchPerTurnTokens(doc, convId, props) {
-    const ls = findLsClient(doc);
-    if (!ls || !convId) return null;
-    const labels = await ensureModelLabels(ls);
-    const res = await ls.getCascadeTrajectory({ cascadeId: convId });
-    return bucketGeneratorMetadataByTurn(res?.trajectory?.generatorMetadata || [], props?.turns || [], labels);
+    if (!convId) return null;
+    const win = doc?.defaultView || G;
+    const bridge = win?.__agPrismUsageBridge || G?.__agPrismUsageBridge;
+    if (!bridge || typeof bridge.getTurnUsage !== 'function') return null;
+    if (typeof bridge.isOnline === 'function' && !bridge.isOnline()) return null;
+    const res = await bridge.getTurnUsage(convId, 12000);
+    if (!res || !res.ok || !Array.isArray(res.generatorMetadata)) return null;
+    if (res.modelLabels && typeof res.modelLabels === 'object') {
+      modelLabelMap = Object.assign(modelLabelMap || {}, res.modelLabels);
+    }
+    return bucketGeneratorMetadataByTurn(res.generatorMetadata, props?.turns || [], res.modelLabels || modelLabelMap || {});
   }
 
   function enhancePopover(doc, pop) {
@@ -677,7 +639,7 @@
   }
 
   function destroy(doc) {
-    destroyed = true; active = false; turnCache.clear(); tokBucketCache.clear(); cachedLs = null;
+    destroyed = true; active = false; turnCache.clear(); tokBucketCache.clear();
     teardownDom(doc); mountedDoc = null;
   }
 

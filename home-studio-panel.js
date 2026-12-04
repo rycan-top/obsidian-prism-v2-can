@@ -16,7 +16,7 @@
   const STUDIO_EXTRA_CSS =
     '.ag-cs-home-panel-body{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;flex:auto;min-height:0;padding:14px;overflow:hidden auto}' +
     '.ag-cs-home-panel-head{flex-wrap:wrap;row-gap:8px}' +
-    '.ag-cs-home-tab,.ag-cs-home-range{white-space:nowrap}.ag-cs-home-ws-select{color-scheme:inherit}.ag-cs-home-ws-select option{background:var(--card,#141418);color:var(--foreground,#F2F2F5);}.agy-home{--_a:var(--ag-cs-accent);--_b:1px solid var(--_kb)}.ag-cs-hs-tg,.ag-cs-home-local-note{font-size:11px}.ag-cs-hs-tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:var(--_b);border-radius:6px;background:var(--_tb);color:var(--foreground);font-family:inherit;font-weight:500;white-space:nowrap;cursor:pointer;&:hover{background:var(--ag-cs-hover-wash)}&[aria-pressed="true"]{color:var(--_a);border-color:color-mix(in srgb,currentColor 32%,#0000);background:color-mix(in srgb,currentColor 11%,#0000)}& svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}}:is(.ag-cs-home-ws-select,.ag-cs-hs-tg,.ag-cs-quota-refresh):focus-visible{outline:2px solid var(--_a);outline-offset:1px}.ag-cs-home-local-note{line-height:1.4;color:var(--muted-foreground);opacity:.86;padding-top:8px;border-top:var(--_b)}' +
+    '.ag-cs-home-tab,.ag-cs-home-range{white-space:nowrap}.ag-cs-home-ws-select{color-scheme:inherit}.ag-cs-home-ws-select option{background:var(--card,#141418);color:var(--foreground,#F2F2F5);}.agy-home{--_a:var(--ag-cs-accent);--_b:1px solid var(--_kb)}.ag-cs-hs-tg,.ag-cs-home-local-note{font-size:11px}.ag-cs-hs-tg{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border:var(--_b);border-radius:6px;background:var(--_tb);color:var(--foreground);font-family:inherit;font-weight:500;white-space:nowrap;cursor:pointer;&:hover{background:var(--ag-cs-hover-wash)}&[aria-pressed="true"]{color:var(--_a);border-color:color-mix(in srgb,currentColor 32%,#0000);background:color-mix(in srgb,currentColor 11%,#0000)}& svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}}:is(.ag-cs-home-ws-select,.ag-cs-hs-tg,.ag-cs-quota-refresh):focus-visible{outline:2px solid var(--_a);outline-offset:1px}.ag-cs-home-foot-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:var(--_b)}.ag-cs-home-local-note{line-height:1.4;color:var(--muted-foreground);opacity:.86}.ag-cs-home-ledger-acts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.ag-cs-home-ledger-msg{font-size:11px;color:var(--_a)}' +
     'html :is(.ag-cs-home-chart-seg,.ag-cs-home-model-swatch)[data-ag-mc]{background-color:var(--_mc-d);}:is(html[data-ag-cs-theme="light"],html>body:is(.theme-light,.light-theme,.light)) :is(.ag-cs-home-chart-seg,.ag-cs-home-model-swatch)[data-ag-mc]{background-color:var(--_mc-l);}';
 
   const MODEL_CAMP_PALETTES = {
@@ -101,15 +101,15 @@
     return o;
   };
   const STUDIO_FB = Object.fromEntries(
-    `zh-CN|子代理|Token|蜂群|入|出|额度偏低|余量偏紧|充裕|接下来做什么|，|？|含归档|仅当前|当前|归档|仅本地|仅统计本机已保存会话（不含云端）
-zh-TW|子代理|Token|蜂群|入|出|額度偏低|餘量偏緊|充裕|接下來做什麼|，|？|含歸檔|僅當前|當前|歸檔|僅本機|僅統計本機已儲存工作階段（不含雲端）
-en|subagents|tokens||in|out|Low Quota|Running Low|Healthy|What's up next|||All|Current|Active|Archived|Local only|Counts saved local sessions only (excludes cloud)
-ja|サブエージェント|トークン||入力|出力|残枠少|残り少なめ|余裕あり|次は何をしますか|、|？|履歴含む|現在のみ|現在|アーカイブ|ローカルのみ|ローカル保存済みセッションのみ集計（クラウド除く）
-ko|서브에이전트|토큰||입력|출력|할당량 부족|잔여량 적음|여유|다음은 무엇을 할까요|||보관 포함|현재만|현재|보관|로컬만|로컬 저장 세션만 집계 (클라우드 제외)
-es|subagentes|tokens||entr.|sal.|Cuota baja|Casi agotada|Óptima|¿Qué hacemos ahora|||Todo|Actuales|Activas|Archiv.|Solo local|Solo sesiones locales guardadas (sin nube)
-fr|sous-agents|tokens||entr.|sort.|Quota bas|Presque épuisé|Optimal|Que faisons-nous ensuite|| ?|Tout|Actuelles|Actives|Archiv.|Local|Sessions locales enregistrées uniquement (hors cloud)
-de|Subagenten|Token||Ein|Aus|Wenig Kontingent|Wird knapp|Reichlich|Was steht als Nächstes an|||Alle|Aktuell|Aktiv|Archiv.|Nur lokal|Nur lokal gespeicherte Sitzungen (ohne Cloud)
-tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne var|||Tümü|Güncel|Aktif|Arşiv|Yalnızca yerel|Yalnızca yerel kayıtlı oturumlar (bulut hariç)`.split('\n').map((s) => { const a = s.split('|'); return [a[0], [a[1], a[2], a[3] || 'Swarm', a[4], a[5], a[6], a[7], a[8], a[9], a[10] || ', ', a[11] || '?', ...a.slice(12)]]; })
+    `zh-CN|子代理|Token|蜂群|入|出|额度偏低|余量偏紧|充裕|接下来做什么|，|？|含归档|仅当前|当前|归档|仅本地|仅统计本机已保存会话（不含云端）|导出账本|合并导入|已合并多设备用量账本（按会话 ID 去重）
+zh-TW|子代理|Token|蜂群|入|出|額度偏低|餘量偏緊|充裕|接下來做什麼|，|？|含歸檔|僅當前|當前|歸檔|僅本機|僅統計本機已儲存工作階段（不含雲端）|匯出帳本|合併匯入|已合併多裝置用量帳本（依工作階段 ID 去重）
+en|subagents|tokens||in|out|Low Quota|Running Low|Healthy|What's up next|||All|Current|Active|Archived|Local only|Counts saved local sessions only (excludes cloud)|Export|Import|Merged multi-device usage ledger (deduplicated)
+ja|サブエージェント|トークン||入力|出力|残枠少|残り少なめ|余裕あり|次は何をしますか|、|？|履歴含む|現在のみ|現在|アーカイブ|ローカルのみ|ローカル保存済みセッションのみ集計（クラウド除く）|出力|統合取込|複数端末の使用量台帳を統合済み（重複排除）
+ko|서브에이전트|토큰||입력|출력|할당량 부족|잔여량 적음|여유|다음은 무엇을 할까요|||보관 포함|현재만|현재|보관|로컬만|로컬 저장 세션만 집계 (클라우드 제외)|내보내기|병합 가져오기|다중 기기 사용량 장부 병합됨 (중복 제거)
+es|subagentes|tokens||entr.|sal.|Cuota baja|Casi agotada|Óptima|¿Qué hacemos ahora|||Todo|Actuales|Activas|Archiv.|Solo local|Solo sesiones locales guardadas (sin nube)|Exportar|Importar|Registro multidispositivo combinado (sin duplicados)
+fr|sous-agents|tokens||entr.|sort.|Quota bas|Presque épuisé|Optimal|Que faisons-nous ensuite|| ?|Tout|Actuelles|Actives|Archiv.|Local|Sessions locales enregistrées uniquement (hors cloud)|Exporter|Importer|Journal multi-appareils fusionné (dédupliqué)
+de|Subagenten|Token||Ein|Aus|Wenig Kontingent|Wird knapp|Reichlich|Was steht als Nächstes an|||Alle|Aktuell|Aktiv|Archiv.|Nur lokal|Nur lokal gespeicherte Sitzungen (ohne Cloud)|Export|Import|Geräteübergreifendes Nutzungsprotokoll zusammengeführt
+tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne var|||Tümü|Güncel|Aktif|Arşiv|Yalnızca yerel|Yalnızca yerel kayıtlı oturumlar (bulut hariç)|Dışa aktar|İçe aktar|Çoklu cihaz kullanım defteri birleştirildi`.split('\n').map((s) => { const a = s.split('|'); return [a[0], [a[1], a[2], a[3] || 'Swarm', a[4], a[5], a[6], a[7], a[8], a[9], a[10] || ', ', a[11] || '?', ...a.slice(12)]]; })
   );
   const normStudioLang = (l) => {
     const c = G.__agCsI18nCore?.normalizeLanguage;
@@ -134,9 +134,9 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
     const usageRecords = new Map();
     const replacedGreetings = new Map();
     let usageLoading = false, quotaLoading = false, usageHasData = false, cacheHealed = false, modelsExpanded = false, wasHero = false, localSaveBlocked = false;
-    let lastUsageFetchAt = 0, lastQuotaFetchAt = 0, lastQuotaFailAt = 0, lastQuotaTabTriggerAt = 0, lastManualRefreshAt = 0, lastOfflineWaitAt = 0, quotaEpoch = 0, quotaBindingSeq = 0, usageDataEpoch = 0, deferredUsageTimer = 0, saveUsageTimer = 0, saveUsageIdle = 0, heatTipRaf = 0;
+    let lastUsageFetchAt = 0, lastQuotaFetchAt = 0, lastQuotaFailAt = 0, lastQuotaTabTriggerAt = 0, lastManualRefreshAt = 0, lastOfflineWaitAt = 0, quotaEpoch = 0, quotaBindingSeq = 0, usageDataEpoch = 0, deferredUsageTimer = 0, saveUsageTimer = 0, saveUsageIdle = 0, heatTipRaf = 0, ledgerMsgTimer = 0;
     let liveQuotaSnap = null, quotaPending = null, cachedAggData = null, panelSeat = null, panelEl = null, panelBody = null, heatTipEl = null, shownHeatCell = null, pendingHeatCell = null, pendingHeatGrid = null;
-    let bookPick = 0.07, activeTab = 'overview', activeRange = 'all', activeWorkspace = 'all', includeArchived = true, detectedCurrentWorkspace = '', lastPanelRenderKey = '', cachedAggKey = '', curScope = 'local';
+    let bookPick = 0.07, activeTab = 'overview', activeRange = 'all', activeWorkspace = 'all', includeArchived = true, detectedCurrentWorkspace = '', lastPanelRenderKey = '', cachedAggKey = '', curScope = 'local', ledgerStatusMsg = '';
     const scopePrefKey = 'ag-prism:homeSessionScope.v1';
     const modelColours = usageCore?.createHomeModelColours ? usageCore.createHomeModelColours() : () => ({});
     const mk = (tag, cls, txt, attrs) => {
@@ -348,7 +348,10 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
             else if (!hm && isFn(tel?.refresh)) await tryPick(() => tel.refresh(), 4500);
             if (!hasUsableQuotas(snap)) pick(tel?.getLatestSnapshot?.());
           }
-          if (hasUsableQuotas(snap)) { liveQuotaSnap = snap; lastQuotaFetchAt = Date.now(); lastQuotaFailAt = 0; quotaEpoch += 1; }
+          if (hasUsableQuotas(snap)) {
+            liveQuotaSnap = snap; lastQuotaFetchAt = Date.now(); lastQuotaFailAt = 0; quotaEpoch += 1;
+            try { win.__agPrismLatestQuotaSnap = snap; win.__agPrismInkQuota?.ingestSnapshot?.(snap); } catch {}
+          }
           else lastQuotaFailAt = Date.now();
           return liveQuotaSnap;
         } catch {
@@ -438,7 +441,7 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
         const cur = usageRecords.get(hit.id);
         let cr = fixRec(hit.id, hit.record);
         if (!!hit.archived !== !!cr.archived) cr = setArch(cr, !!hit.archived);
-        if (!cur || fixRec(hit.id, cur) !== cur || !!cur.archived !== !!cr.archived || ((cur._do || !hasRealUsage(cur)) && hasRealUsage(cr))) { usageRecords.set(hit.id, cr); seededCache = true; }
+        if (!cur || fixRec(hit.id, cur) !== cur || !!cur.archived !== !!cr.archived || !!cur.imported !== !!cr.imported || ((cur._do || !hasRealUsage(cur)) && hasRealUsage(cr)) || betterRec(cur, cr)) { usageRecords.set(hit.id, cr); seededCache = true; }
       }
 
       if (curScope === 'local' && Array.isArray(liveQuotaSnap?.conversations)) {
@@ -485,7 +488,7 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
               if (oldRec.archived) { usageRecords.set(oldId, setArch(oldRec, false)); patchedMeta = true; }
               continue;
             }
-            if (hasPersistedTokens(oldRec)) {
+            if (hasPersistedTokens(oldRec) || oldRec?.imported) {
               if (!oldRec.archived) { usageRecords.set(oldId, setArch(oldRec, true)); patchedMeta = true; }
               continue;
             }
@@ -742,7 +745,8 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
       const isQuotasTab = activeTab === 'quotas';
       const arch = toNum(data.archivedSessions);
       const hasArch = !!(data.hasArchived || arch > 0);
-      const renderKey = [curScope, lang, activeTab, activeRange, activeWorkspace, +includeArchived, +hasArch, +modelsExpanded, +skeleton, isQuotasTab ? +quotaLoading : 0, isQuotasTab ? quotaEpoch : 0, usageRecords.size, data.sessions, arch, data.calls, data.tokens, data.subagentTokens || 0, data.cacheHitRate != null ? data.cacheHitRate.toFixed(3) : '-', data.activeDays, data.model || ''].join('|');
+      const hasImported = [...usageRecords.values()].some((r) => r?.imported);
+      const renderKey = [curScope, lang, activeTab, activeRange, activeWorkspace, +includeArchived, +hasArch, +hasImported, ledgerStatusMsg, +modelsExpanded, +skeleton, isQuotasTab ? +quotaLoading : 0, isQuotasTab ? quotaEpoch : 0, usageRecords.size, data.sessions, arch, data.calls, data.tokens, data.subagentTokens || 0, data.cacheHitRate != null ? data.cacheHitRate.toFixed(3) : '-', data.activeDays, data.model || ''].join('|');
       if (!force && renderKey === lastPanelRenderKey && panel.childElementCount > 0) return;
       lastPanelRenderKey = renderKey;
 
@@ -808,7 +812,17 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
 
         if (isQuotasTab) { renderQuotasView(panel, lang, ui); return; }
 
-        const makeLocalNote = () => dv(HC + 'local-note', localNote, { 'data-local-scope-note': '1' });
+        const makeLocalNote = () => {
+          const noteTxt = hasImported ? (ui.homeMultiDeviceScopeNote || fb[19]) : localNote;
+          const noteEl = dv(HC + 'local-note', noteTxt, { 'data-local-scope-note': '1', ...(hasImported ? { 'data-multi-device': '1' } : {}) });
+          const acts = ap(
+            dv(HC + 'ledger-acts'),
+            bt('ag-cs-hs-tg', ui.homeLedgerExport || fb[17], onExportLedger, { 'data-ag-ledger-act': 'export' }),
+            bt('ag-cs-hs-tg', ui.homeLedgerImport || fb[18], onImportLedger, { 'data-ag-ledger-act': 'import' }),
+            ledgerStatusMsg ? sp(HC + 'ledger-msg', ledgerStatusMsg, { 'data-ag-ledger-status': '1' }) : null
+          );
+          return ap(dv(HC + 'foot-bar'), noteEl, acts);
+        };
         const ac = fmtCnt(toNum(data.activeSessions));
         const ar = fmtCnt(arch);
         const sS = arch > 0 ? `${kA} ${ac} · ${kH} ${ar}` : !includeArchived ? actLbl : '';
@@ -962,9 +976,85 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
       if (focusSel) try { panel.querySelector?.(focusSel)?.focus?.(); } catch {}
     };
 
+    const recTokens = (r) => (r?.days ? Object.values(r.days).reduce((s, d) => s + toNum(d?.total || d?.tokens), 0) : 0);
+    const betterRec = (a, b) => {
+      if (!a) return true;
+      const ar = hasRealUsage(a), br = hasRealUsage(b);
+      if (br !== ar) return br;
+      const at = recTokens(a), bt = recTokens(b);
+      if (bt !== at) return bt > at;
+      const ac = toNum(a.calls), bc = toNum(b.calls);
+      return bc !== ac ? bc > ac : toNum(b.lastModifiedSec) > toNum(a.lastModifiedSec);
+    };
+    const setLedgerMsg = (txt) => {
+      if (ledgerMsgTimer) { clearTimeout(ledgerMsgTimer); ledgerMsgTimer = 0; }
+      ledgerStatusMsg = String(txt || '');
+      if (ledgerStatusMsg && isFn(setTimeout)) ledgerMsgTimer = setTimeout(() => { ledgerMsgTimer = 0; ledgerStatusMsg = ''; if (!isDestroyed()) renderHomePanel(true); }, 6000);
+      if (!isDestroyed()) renderHomePanel(true);
+    };
+    const mergeLocalLedger = (p) => {
+      const s = p && !Array.isArray(p) && 'records' in p ? p.records : p;
+      const ps = Array.isArray(s) ? s.map((r) => [String(r?.cascadeId || r?.id || ''), r]) : s && typeof s === 'object' ? Object.entries(s) : 0;
+      if (!ps) return { ok: false };
+      let i = 0, u = 0, k = 0;
+      for (const [rk, r] of ps.slice(0, 2400)) {
+        const id = String(rk || r?.cascadeId || '').trim().toLowerCase();
+        if (/^(__proto__|constructor|prototype)$/.test(rk) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !r?.days || typeof r.days !== 'object' || Array.isArray(r.days)) { k++; continue; }
+        const days = {};
+        for (const [dk, dv] of Object.entries(r.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(dk) && dv && typeof dv === 'object') days[dk] = dv;
+        if (!Object.keys(days).length) { k++; continue; }
+        const c = { ...fixRec(id, r), cascadeId: id, days, imported: true }, prev = usageRecords.get(id);
+        if (!prev) { usageRecords.set(id, c); i++; }
+        else if (betterRec(prev, c)) { usageRecords.set(id, { ...c, workspace: c.workspace || prev.workspace || '', parentId: c.parentId || prev.parentId || '' }); u++; }
+        else k++;
+      }
+      if (i || u) { usageHasData = true; usageDataEpoch++; cachedAggKey = ''; saveUsageCache(); }
+      return { ok: true, importedCount: i, updatedCount: u, skippedCount: k, totalRecords: usageRecords.size };
+    };
+    const onExportLedger = async () => {
+      const w = getWin(), d = getDoc(), b = w?.__agPrismUsageBridge;
+      let res = b?.isOnline?.() && isFn(b.exportLedger) ? await b.exportLedger(curScope, 12000).catch(() => null) : null;
+      if (!res?.ok) {
+        const records = [...usageRecords.values()].filter((r) => r?.days);
+        res = { ok: true, schema: 'obsidian-prism-usage-ledger.v1', exportedAt: new Date().toISOString(), scopeKey: curScope, recordCount: records.length, records };
+      }
+      try {
+        const U = w?.URL || URL, url = U.createObjectURL(new (w?.Blob || Blob)([JSON.stringify(res, null, 2)], { type: 'application/json' }));
+        const a = mk('a', '', { href: url, download: `obsidian-prism-ledger-${new Date().toISOString().slice(0, 10)}.json` });
+        a.style.display = 'none'; ap(d.body || d.documentElement, a); a.click(); a.remove?.();
+        setTimeout(() => { try { U.revokeObjectURL(url); } catch {} }, 1000);
+      } catch {}
+      setLedgerMsg(`✓ ${res.recordCount ?? res.records?.length ?? 0}`);
+      return res;
+    };
+    const importLedgerPayload = async (parsed) => {
+      const b = getWin()?.__agPrismUsageBridge;
+      let res = b?.isOnline?.() && isFn(b.importLedger) ? await b.importLedger(parsed, curScope, 20000).catch(() => null) : null;
+      if (res?.ok) { mergeLocalLedger(parsed); void refreshUsageRollup(true); }
+      else res = mergeLocalLedger(parsed);
+      if (res?.ok) setLedgerMsg(`+${res.importedCount || 0} / ~${res.updatedCount || 0} / =${res.skippedCount || 0}`);
+      return res;
+    };
+    const onImportLedger = () => {
+      const d = getDoc();
+      if (!d?.createElement) return;
+      const inp = mk('input', '', { type: 'file', accept: '.json,application/json' });
+      inp.style.display = 'none';
+      inp.addEventListener('change', async () => {
+        try {
+          const f = inp.files?.[0];
+          if (f && f.size <= 4 * 1024 * 1024 && isFn(f.text)) await importLedgerPayload(JSON.parse(await f.text()));
+        } catch {}
+        inp.remove?.();
+      });
+      ap(d.body || d.documentElement, inp);
+      inp.click();
+    };
+
     const dispose = () => {
       if (disposed) return;
       flushUsageCacheNow();
+      if (ledgerMsgTimer) { clearTimeout(ledgerMsgTimer); ledgerMsgTimer = 0; }
       disposed = true;
       unmountPanelSeat();
       restoreGreetings();
@@ -984,6 +1074,8 @@ tr|alt ajan|token||giriş|çıkış|Düşük Kota|Azalıyor|Yeterli|Sırada ne v
       unmountPanelSeat,
       renderHomePanel,
       flushUsageCacheNow,
+      exportLedger: onExportLedger,
+      importLedgerPayload,
       dispose,
       wasHero: () => wasHero,
       getScopeKey: () => curScope,

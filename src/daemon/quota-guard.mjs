@@ -1,27 +1,45 @@
 // RetrieveUserQuotaSummary({ forceRefresh: true }) 不可绕过全局冷却守卫（防宿主风控）
-// 无论前端面板或外部 RPC 如何频发 forceRefresh: true，严格强制 >= 60s 全局冷却窗口：
+// 无论前端面板或外部 RPC 如何频发 forceRefresh: true，严格强制 >= 60s 全局冷却窗口（可通过配置调高至更严格冷却）：
 // 冷却期内优先直接复用最近缓存结果；若无可用缓存，则降级为非强制刷新 {}。
 
 export const MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS = 60_000;
 
+function clampCooldownMs(raw) {
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS
+    ? parsed
+    : MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS;
+}
+
 export class QuotaForceRefreshGuard {
   constructor({ cooldownMs = MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS, now = Date.now } = {}) {
-    const parsed = Number(cooldownMs);
-    this.cooldownMs =
-      Number.isFinite(parsed) && parsed >= MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS
-        ? parsed
-        : MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS;
+    this._cooldownSource = typeof cooldownMs === 'function' ? cooldownMs : clampCooldownMs(cooldownMs);
     this.now = typeof now === 'function' ? now : Date.now;
     this._lastForceRefreshAt = -Infinity;
     this._cachedResult = null;
     this._cachedAt = -Infinity;
   }
 
+  get cooldownMs() {
+    if (typeof this._cooldownSource === 'function') {
+      try {
+        return clampCooldownMs(this._cooldownSource());
+      } catch {
+        return MIN_QUOTA_FORCE_REFRESH_COOLDOWN_MS;
+      }
+    }
+    return clampCooldownMs(this._cooldownSource);
+  }
+
+  setCooldownMs(next) {
+    this._cooldownSource = typeof next === 'function' ? next : clampCooldownMs(next);
+  }
+
   /**
    * 评估一次 RetrieveUserQuotaSummary 请求：
    * - 非 forceRefresh 请求直接放行（并在成功后记录最新缓存）；
-   * - forceRefresh: true 请求检查全局 60s 冷却：
-   *   - 冷却外：放行 forceRefresh: true，并锁定新一轮 60s 冷却计时；
+   * - forceRefresh: true 请求检查全局 >= 60s 冷却：
+   *   - 冷却外：放行 forceRefresh: true，并锁定新一轮冷却计时；
    *   - 冷却内且存在有效缓存：直接短路返回 cached（0 宿主 RPC）；
    *   - 冷却内且无有效缓存：降级为 { forceRefresh: false }（剥离 forceRefresh）。
    */
@@ -35,16 +53,17 @@ export class QuotaForceRefreshGuard {
       };
     }
 
+    const activeCooldownMs = this.cooldownMs;
     const nowMs = this.now();
     const elapsedSinceForce = nowMs - this._lastForceRefreshAt;
-    if (elapsedSinceForce < this.cooldownMs) {
+    if (elapsedSinceForce < activeCooldownMs) {
       const hasFreshCache =
-        this._cachedResult !== null && nowMs - this._cachedAt < this.cooldownMs;
+        this._cachedResult !== null && nowMs - this._cachedAt < activeCooldownMs;
       if (hasFreshCache) {
         return {
           action: 'cached',
           result: this._cachedResult,
-          remainingMs: Math.max(0, this.cooldownMs - elapsedSinceForce),
+          remainingMs: Math.max(0, activeCooldownMs - elapsedSinceForce),
           downgraded: true,
         };
       }
@@ -53,7 +72,7 @@ export class QuotaForceRefreshGuard {
       return {
         action: 'forward',
         body: nextBody,
-        remainingMs: Math.max(0, this.cooldownMs - elapsedSinceForce),
+        remainingMs: Math.max(0, activeCooldownMs - elapsedSinceForce),
         downgraded: true,
       };
     }
@@ -74,10 +93,11 @@ export class QuotaForceRefreshGuard {
   }
 
   getState() {
+    const activeCooldownMs = this.cooldownMs;
     const nowMs = this.now();
-    const remainingMs = Math.max(0, this.cooldownMs - (nowMs - this._lastForceRefreshAt));
+    const remainingMs = Math.max(0, activeCooldownMs - (nowMs - this._lastForceRefreshAt));
     return {
-      cooldownMs: this.cooldownMs,
+      cooldownMs: activeCooldownMs,
       lastForceRefreshAt: Number.isFinite(this._lastForceRefreshAt) ? this._lastForceRefreshAt : 0,
       hasCache: this._cachedResult !== null,
       remainingMs,

@@ -834,11 +834,11 @@ namespace AgyClaudeStyle
         private static readonly string[] CanonicalLangValues = new string[] { "auto", "zh-CN", "zh-TW", "en", "ja", "ko", "es", "fr", "de", "tr" };
         private static readonly string[] OnOffValues = new string[] { "on", "off" };
         private static readonly string[] AutoOnOffValues = new string[] { "auto", "on", "off" };
-        private static readonly string[] StrictOnBoolKeys = new string[] { "ignoreReducedMotion", "sidebarCompact", "codeLigatures", "autoArchiveOnExit" };
+        private static readonly string[] StrictOnBoolKeys = new string[] { "ignoreReducedMotion", "telemetryDisableProcessScan", "sidebarCompact", "codeLigatures", "autoArchiveOnExit" };
         private static readonly string[] NotOffBoolKeys = new string[] { "smoothCaret", "contextMenu" };
         private static readonly string[] BoolToOnOffKeys = new string[] { "telemetryModule", "effortSliderModule", "effortMemory", "periodicModelPicker", "sidebarNavFold", "omniModule", "sidebarStudio", "autoUpdate" };
 
-        // 单源声明式 Schema 表（与 src/config/schema.cjs 全部 54 键 100% 对齐：40 枚举 + 9 非可选布尔 + 2 字符串 + 1 整数 + 2 可选受控布尔）
+        // Schema (57 keys)
         private static readonly string[,] EnumSchemaSpecs = new string[,]
         {
             { "language", "auto", "L" }, { "lang", "auto", "L" },
@@ -861,9 +861,9 @@ namespace AgyClaudeStyle
             { "sidebarStudio", "off", "O" }, { "hostLocalization", "auto", "A" },
             { "autoUpdate", "off", "O" }, { "updateChannel", "stable", "stable,beta" }
         };
-        private static readonly string[] BoolSchemaDefaultTrueKeys = new string[] { "homeRipple", "composerRestyle", "sidebarRestyle", "smoothCaret", "contextMenu" };
+        private static readonly string[] BoolSchemaDefaultTrueKeys = new string[] { "telemetryDisableProcessScan", "homeRipple", "composerRestyle", "sidebarRestyle", "smoothCaret", "contextMenu" };
         private static readonly string[] BoolSchemaDefaultFalseKeys = new string[] { "ignoreReducedMotion", "sidebarCompact", "codeLigatures", "autoArchiveOnExit" };
-        private static readonly string[] StringSchemaKeys = new string[] { "chatFontCustom", "codeFontCustom" };
+        private static readonly string[] StringSchemaKeys = new string[] { "chatFontCustom", "codeFontCustom", "usageSyncDir" };
 
         private static List<object> ExpandEnumSpec(string spec)
         {
@@ -880,6 +880,7 @@ namespace AgyClaudeStyle
             for (int i = 0; i < BoolSchemaDefaultTrueKeys.Length; i++) d[BoolSchemaDefaultTrueKeys[i]] = true;
             for (int i = 0; i < BoolSchemaDefaultFalseKeys.Length; i++) d[BoolSchemaDefaultFalseKeys[i]] = false;
             for (int i = 0; i < StringSchemaKeys.Length; i++) d[StringSchemaKeys[i]] = "";
+            d["quotaRefreshCooldownSec"] = 60L;
             d["pollIntervalMs"] = 2500L;
             return d;
         }
@@ -958,12 +959,12 @@ namespace AgyClaudeStyle
             return false;
         }
 
-        private static string SanitizeCustomFont(object value)
+        private static string SanitizeCustomFont(object value, int maxLen = 160)
         {
             string s = value as string;
             if (s == null) return "";
             string cleaned = s.Replace("\0", "").Replace("\r", "").Replace("\n", "");
-            return cleaned.Length > 160 ? cleaned.Substring(0, 160) : cleaned;
+            return cleaned.Length > maxLen ? cleaned.Substring(0, maxLen) : cleaned;
         }
 
         private static bool ToBoolOnOff(object v)
@@ -1097,11 +1098,18 @@ namespace AgyClaudeStyle
             }
             if (res.ContainsKey("chatFontCustom")) res["chatFontCustom"] = SanitizeCustomFont(res["chatFontCustom"]);
             if (res.ContainsKey("codeFontCustom")) res["codeFontCustom"] = SanitizeCustomFont(res["codeFontCustom"]);
+            if (res.ContainsKey("usageSyncDir")) res["usageSyncDir"] = SanitizeCustomFont(res["usageSyncDir"], 512);
             object pollObj;
             long pollInt;
             if (res.TryGetValue("pollIntervalMs", out pollObj) && TryGetSchemaInteger(pollObj, out pollInt))
             {
                 res["pollIntervalMs"] = pollInt;
+            }
+            object cdObj;
+            long cdInt;
+            if (res.TryGetValue("quotaRefreshCooldownSec", out cdObj) && TryGetSchemaInteger(cdObj, out cdInt))
+            {
+                res["quotaRefreshCooldownSec"] = cdInt;
             }
             return res;
         }
@@ -1129,6 +1137,12 @@ namespace AgyClaudeStyle
                         {
                             long iv;
                             if (TryGetSchemaInteger(kv.Value, out iv) && iv >= 500L && iv <= 60000L) cfg[kv.Key] = iv;
+                            continue;
+                        }
+                        if (kv.Key == "quotaRefreshCooldownSec")
+                        {
+                            long iv;
+                            if (TryGetSchemaInteger(kv.Value, out iv) && iv >= 60L && iv <= 600L) cfg[kv.Key] = iv;
                             continue;
                         }
                         if (kv.Key == "autoPromptCdpRelaunch" || kv.Key == "autoRelaunchOnBareLaunch")
@@ -1176,6 +1190,11 @@ namespace AgyClaudeStyle
                 long iv;
                 return TryGetSchemaInteger(value, out iv) && iv >= 500L && iv <= 60000L;
             }
+            if (key == "quotaRefreshCooldownSec")
+            {
+                long iv;
+                return TryGetSchemaInteger(value, out iv) && iv >= 60L && iv <= 600L;
+            }
             if (key == "autoPromptCdpRelaunch" || key == "autoRelaunchOnBareLaunch")
             {
                 return value is bool;
@@ -1198,7 +1217,8 @@ namespace AgyClaudeStyle
             if (ruleStr == "string")
             {
                 string sv = value as string;
-                return sv != null && sv.Length <= 160 && sv.IndexOf('\0') < 0 && sv.IndexOf('\r') < 0 && sv.IndexOf('\n') < 0;
+                int maxLen = key == "usageSyncDir" ? 512 : 160;
+                return sv != null && sv.Length <= maxLen && sv.IndexOf('\0') < 0 && sv.IndexOf('\r') < 0 && sv.IndexOf('\n') < 0;
             }
             if (rule is List<object>)
             {

@@ -297,3 +297,96 @@ test('Prism Ink Rail (Scroll Axis + Cinnabar Seal): high-contrast capsule, verti
   assert.ok(css.includes('.ag-cs-nav-outline-trigger{opacity:1!important'), 'outline trigger high-contrast rule missing');
   assert.ok(css.includes('span.bg-foreground{border-radius:2px!important;transform:rotate(45deg)!important'), 'cinnabar diamond seal rule missing');
 });
+
+test('Prism Ink compliance (P0/P1/P2): zero frontend LS reflection/polling, passive snapshot ingestion, disableCsrfProcessScan & configurable cooldown', async () => {
+  const fs = await import('node:fs');
+  const quotaSrc = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'ink-quota.js'), 'utf8');
+  const outlineSrc = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'ink-outline.js'), 'utf8');
+
+  // P0: ink-quota.js must not scan React Fiber LS, call retrieveUserQuotaSummary directly, or run setInterval
+  assert.equal(quotaSrc.includes('findLsClient'), false, 'ink-quota.js must not contain findLsClient');
+  assert.equal(quotaSrc.includes('__agPrismLsRef'), false, 'ink-quota.js must not touch __agPrismLsRef');
+  assert.equal(quotaSrc.includes('retrieveUserQuotaSummary'), false, 'ink-quota.js must not call retrieveUserQuotaSummary directly');
+  assert.equal(quotaSrc.includes('setInterval'), false, 'ink-quota.js must not run independent setInterval polling');
+
+  // P0: normalized MetricsStore.snapshot() ingestion
+  const snap = {
+    quotaUpdatedAt: '2026-12-02T12:00:00.000Z',
+    account: { email: 'Safe@Example.com', tier: 'Google AI Pro' },
+    groups: [
+      {
+        id: 'gemini',
+        name: 'Gemini Models',
+        windows: {
+          '5h': { available: true, remaining: 0.9, resetAt: '2026-12-02T17:00:00.000Z' },
+          weekly: { available: true, id: 'gemini-weekly', remaining: 0.72, resetAt: '2026-12-08T00:00:00.000Z' },
+        },
+      },
+      {
+        id: 'claude',
+        name: 'Claude / GPT',
+        windows: {
+          weekly: { available: true, id: '3p-weekly', remaining: 0.85, resetAt: '2026-12-08T00:00:00.000Z' },
+        },
+      },
+    ],
+  };
+  const extracted = inkQuota.extractQuotaSampleFromSnapshot(snap);
+  assert.equal(extracted.accountKey, 'safe@example.com');
+  assert.equal(extracted.tier, 'Google AI Pro');
+  assert.equal(extracted.pools.length, 2);
+  assert.equal(extracted.pools[0].id, 'gemini');
+  assert.equal(extracted.pools[0].remaining, 0.72);
+  assert.equal(extracted.pools[0].fiveHourRem, 0.9);
+  assert.equal(extracted.pools[1].id, 'claude_gpt');
+  assert.equal(extracted.pools[1].remaining, 0.85);
+
+  // P1: ink-outline.js must not scan React Fiber LS or call getUserStatus/getCascadeTrajectory directly
+  assert.equal(outlineSrc.includes('findLsClient'), false, 'ink-outline.js must not contain findLsClient');
+  assert.equal(outlineSrc.includes('__agPrismLsRef'), false, 'ink-outline.js must not touch __agPrismLsRef');
+  assert.equal(outlineSrc.includes('getUserStatus'), false, 'ink-outline.js must not call getUserStatus directly');
+  assert.equal(outlineSrc.includes('getCascadeTrajectory'), false, 'ink-outline.js must not call getCascadeTrajectory directly');
+  assert.ok(outlineSrc.includes('__agPrismUsageBridge') && outlineSrc.includes('getTurnUsage'), 'ink-outline.js must route per-turn tokens through __agPrismUsageBridge.getTurnUsage');
+
+  // P2: schema validation for telemetryDisableProcessScan and quotaRefreshCooldownSec
+  assert.equal(cdp.DEFAULT_CONFIG.telemetryDisableProcessScan, true);
+  assert.equal(cdp.validateConfigEntry('telemetryDisableProcessScan', true), true);
+  assert.equal(cdp.validateConfigEntry('telemetryDisableProcessScan', false), true);
+  assert.equal(cdp.DEFAULT_CONFIG.quotaRefreshCooldownSec, 60);
+  assert.equal(cdp.validateConfigEntry('quotaRefreshCooldownSec', 120), true);
+  assert.equal(cdp.validateConfigEntry('quotaRefreshCooldownSec', 30), false);
+  assert.equal(cdp.validateConfigEntry('quotaRefreshCooldownSec', 900), false);
+
+  // P2: AntigravityClient with disableCsrfProcessScan: true performs 0 process/log scans and uses renderer-proxy
+  const { AntigravityClient } = await import('../vendor/pulse-dashboard/sidecars/panel/client.mjs');
+  let procCalls = 0;
+  let logCalls = 0;
+  let probeCalls = 0;
+  let clock = 500_000;
+  const safeClient = new AntigravityClient({
+    now: () => clock,
+    disableCsrfProcessScan: true,
+    quotaCooldownMs: 120_000,
+    processes: async () => { procCalls += 1; return []; },
+    readLog: async () => { logCalls += 1; return ''; },
+    rendererRpc: async (method, body) => {
+      if (method === 'Probe') { probeCalls += 1; return { available: true }; }
+      if (method === 'RetrieveUserQuotaSummary') return { seq: clock, forceRefresh: body.forceRefresh };
+      return {};
+    },
+  });
+  const srv = await safeClient.discover(true);
+  assert.equal(srv.mode, 'renderer-proxy');
+  assert.equal(procCalls, 0, 'disableCsrfProcessScan must skip OS process scanning');
+  assert.equal(logCalls, 0, 'disableCsrfProcessScan must skip log file scanning');
+  assert.equal(probeCalls, 1);
+
+  // P2: configurable 120s cooldown throttles at +90s and allows at +121s
+  const q1 = await safeClient.call('RetrieveUserQuotaSummary', { forceRefresh: true });
+  clock += 90_000;
+  const q2 = await safeClient.call('RetrieveUserQuotaSummary', { forceRefresh: true });
+  assert.deepEqual(q2, q1, '120s cooldown must still reuse cache at +90s');
+  clock += 31_000;
+  const q3 = await safeClient.call('RetrieveUserQuotaSummary', { forceRefresh: true });
+  assert.notEqual(q3.seq, q1.seq, '120s cooldown must allow forceRefresh after +121s');
+});

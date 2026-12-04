@@ -152,6 +152,10 @@ export function extractModelLabelMap(userStatusPayload) {
 
 export function normalizeRendererUserStatus(raw) {
   const us = raw?.userStatus && typeof raw.userStatus === 'object' ? raw.userStatus : {};
+  const tierName =
+    (typeof us?.userTier?.name === 'string' && us.userTier.name.trim()) ||
+    (typeof us?.planStatus?.planInfo?.planName === 'string' && us.planStatus.planInfo.planName.trim()) ||
+    '';
   const configs = Array.isArray(us?.cascadeModelConfigData?.clientModelConfigs)
     ? us.cascadeModelConfigData.clientModelConfigs.map((cfg) => ({
         label: typeof cfg?.label === 'string' ? cfg.label : '',
@@ -169,6 +173,7 @@ export function normalizeRendererUserStatus(raw) {
     userStatus: {
       email: typeof us.email === 'string' ? us.email : undefined,
       name: typeof us.name === 'string' ? us.name : undefined,
+      ...(tierName ? { userTier: { name: tierName } } : {}),
       cascadeModelConfigData: { clientModelConfigs: configs },
     },
   };
@@ -1040,6 +1045,10 @@ const execWithLs = async (activeLs) => {
   if (params.method === 'GetUserStatus') {
     const r = await activeLs.getUserStatus({});
     const us = (r && r.userStatus) || {};
+    const tierName =
+      (us.userTier && typeof us.userTier.name === 'string' && us.userTier.name.trim()) ||
+      (us.planStatus && us.planStatus.planInfo && typeof us.planStatus.planInfo.planName === 'string' && us.planStatus.planInfo.planName.trim()) ||
+      '';
     const cfgs = (us.cascadeModelConfigData && us.cascadeModelConfigData.clientModelConfigs) || [];
     return {
       ok: true,
@@ -1047,6 +1056,7 @@ const execWithLs = async (activeLs) => {
         userStatus: {
           email: typeof us.email === 'string' ? us.email : undefined,
           name: typeof us.name === 'string' ? us.name : undefined,
+          ...(tierName ? { userTier: { name: tierName } } : {}),
           cascadeModelConfigData: {
             clientModelConfigs: cfgs.slice(0, 256).map((c) => ({
               label: c && c.label,

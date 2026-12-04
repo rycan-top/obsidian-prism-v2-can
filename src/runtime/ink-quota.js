@@ -1,5 +1,6 @@
 // Prism Ink Daily Account Quota Ledger & Chart (Channel 17 companion)
-// Tracks official RetrieveUserQuotaSummary weekly remainingFraction deltas per calendar day.
+// Passively ingests normalized quota snapshots from the upstream daemon's QuotaForceRefreshGuard pipeline
+// (via home-studio-panel.js -> __agPrismInkQuota.ingestSnapshot) without direct LS/Fiber calls or polling.
 // 100% ASCII CSS, 0 innerHTML, 0 :has().
 (function (root, factory) {
   const api = factory(root);
@@ -70,10 +71,8 @@
   ].join('\n');
 
   let mountedDoc = null, active = false, destroyed = false;
-  let bodyObs = null, pollTimer = 0, bootTimer = 0, rangeDays = 7;
-  let cachedLs = null, lastSampleAt = 0, inFlight = false;
-  let latestSnap = null;
-  const boundRefreshBtns = new WeakSet();
+  let bodyObs = null, rangeDays = 7;
+  let lastSampleAt = 0, latestSnap = null;
 
   function mk(doc, tag, cls, txt) {
     const el = doc.createElement(tag);
@@ -109,8 +108,8 @@
   }
 
   function normalizePoolId(group, bucket) {
-    const bid = String(bucket?.bucketId || '').toLowerCase();
-    const nm = String(group?.displayName || '').toLowerCase();
+    const bid = String(bucket?.bucketId || bucket?.id || group?.id || '').toLowerCase();
+    const nm = String(group?.displayName || group?.name || '').toLowerCase();
     if (bid.includes('gemini') || nm.includes('gemini')) return 'gemini';
     if (bid.includes('3p') || nm.includes('claude') || nm.includes('gpt')) return 'claude_gpt';
     return (bid || nm || 'pool').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'pool';
@@ -164,6 +163,38 @@
     return { accountKey, email, tier, pools };
   }
 
+  function extractQuotaSampleFromSnapshot(snap) {
+    if (!snap || typeof snap !== 'object') return { accountKey: 'default', email: '', tier: '', pools: [] };
+    const groups = Array.isArray(snap.groups) ? snap.groups : [];
+    if (groups.some((g) => Array.isArray(g?.buckets))) {
+      return extractOfficialQuotaSample(snap, snap);
+    }
+    const pools = [];
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i];
+      const wins = g?.windows;
+      const wk = wins?.weekly;
+      if (!wk || wk.available === false) continue;
+      const rem = Number(wk.remaining);
+      if (!Number.isFinite(rem)) continue;
+      const fh = wins?.['5h'];
+      const fhRem = fh && fh.available !== false ? Number(fh.remaining) : NaN;
+      const pid = normalizePoolId(g, wk);
+      pools.push({
+        id: pid,
+        label: poolDisplayName(pid, g.name || g.displayName),
+        remaining: Math.max(0, Math.min(1, rem)),
+        resetSec: parseResetSec(wk.resetAt ?? wk.resetTime),
+        fiveHourRem: Number.isFinite(fhRem) ? Math.max(0, Math.min(1, fhRem)) : null,
+      });
+    }
+    const acct = snap.account && typeof snap.account === 'object' ? snap.account : {};
+    const email = String(acct.email || snap.userStatus?.email || '').trim();
+    const tier = String(acct.tier || snap.userStatus?.userTier?.name || '').trim();
+    const accountKey = email ? email.toLowerCase() : (tier ? 'tier:' + tier.toLowerCase() : 'default');
+    return { accountKey, email, tier, pools };
+  }
+
   function readLedgerStore() {
     try {
       const raw = G?.localStorage?.getItem?.(LEDGER_KEY) || (typeof localStorage !== 'undefined' ? localStorage.getItem(LEDGER_KEY) : null);
@@ -206,11 +237,9 @@
           if (p.remaining < prev.remaining) {
             delta = prev.remaining - p.remaining;
           } else if (p.remaining > prev.remaining + 0.05) {
-            // Quota refreshed into a new cycle even without resetSec change
             delta = Math.max(0, 1 - p.remaining);
           }
         } else if (p.resetSec > prev.resetSec + 3600) {
-          // New weekly cycle started
           delta = Math.max(0, 1 - p.remaining);
         }
       }
@@ -226,7 +255,6 @@
       };
     }
 
-    // Retain most recent 60 days
     const keys = Object.keys(acct.days).sort();
     while (keys.length > 60) {
       delete acct.days[keys.shift()];
@@ -265,53 +293,25 @@
     return { days, poolOrder };
   }
 
-  function findLsClient(doc) {
-    if (cachedLs && typeof cachedLs.retrieveUserQuotaSummary === 'function') return cachedLs;
-    try {
-      const ref = G?.__agPrismLsRef;
-      const v = ref ? (typeof ref.deref === 'function' ? ref.deref() : ref.value || ref) : null;
-      if (v && typeof v.retrieveUserQuotaSummary === 'function') return (cachedLs = v);
-    } catch {}
-    try {
-      const root = doc?.getElementById?.('root') || doc?.body;
-      const fk = root && Object.keys(root).find((k) => k.startsWith('__reactContainer$') || k.startsWith('__reactFiber$'));
-      if (!fk || !root[fk]) return null;
-      const q = [root[fk]], seen = new Set();
-      for (let qi = 0; qi < q.length && qi < 4000; qi++) {
-        const f = q[qi];
-        if (!f || seen.has(f)) continue;
-        seen.add(f);
-        const v = f.memoizedProps && f.memoizedProps.value;
-        if (v && typeof v === 'object' && typeof v.retrieveUserQuotaSummary === 'function') return (cachedLs = v);
-        if (f.child) q.push(f.child);
-        if (f.sibling) q.push(f.sibling);
-      }
-    } catch {}
-    return null;
+  function ingestSnapshot(snap, doc) {
+    if (destroyed || !snap || typeof snap !== 'object') return latestSnap;
+    const sample = extractQuotaSampleFromSnapshot(snap);
+    if (!sample.pools.length) return latestSnap;
+    const ts = snap.quotaUpdatedAt ? (Date.parse(snap.quotaUpdatedAt) || Date.now()) : Date.now();
+    const store = recordQuotaSample(readLedgerStore(), sample, ts);
+    writeLedgerStore(store);
+    latestSnap = { store, accountKey: sample.accountKey, sample };
+    lastSampleAt = Date.now();
+    const targetDoc = doc || mountedDoc || (typeof document !== 'undefined' ? document : null);
+    if (!destroyed && active && targetDoc) renderIntoQuotaTab(targetDoc);
+    return latestSnap;
   }
 
-  async function sampleOfficialQuota(doc, force) {
-    if (destroyed || !active || inFlight) return latestSnap;
-    const now = Date.now();
-    if (!force && now - lastSampleAt < 15000 && latestSnap) return latestSnap;
-    const ls = findLsClient(doc);
-    if (!ls) return latestSnap;
-    inFlight = true;
-    try {
-      const [qRes, uRes] = await Promise.all([
-        ls.retrieveUserQuotaSummary(force ? { forceRefresh: true } : {}),
-        typeof ls.getUserStatus === 'function' ? ls.getUserStatus({}).catch(() => null) : Promise.resolve(null),
-      ]);
-      const sample = extractOfficialQuotaSample(qRes, uRes);
-      if (sample.pools.length > 0) {
-        const store = recordQuotaSample(readLedgerStore(), sample, Date.now());
-        writeLedgerStore(store);
-        latestSnap = { store, accountKey: sample.accountKey, sample };
-        lastSampleAt = Date.now();
-        if (!destroyed && active) renderIntoQuotaTab(doc);
-      }
-    } catch {}
-    inFlight = false;
+  async function sampleOfficialQuota(doc) {
+    if (destroyed || !active) return latestSnap;
+    const win = doc?.defaultView || G;
+    const snap = win?.__agPrismLatestQuotaSnap || win?.__agPrismTelemetry?.getLatestSnapshot?.() || null;
+    if (snap) return ingestSnapshot(snap, doc);
     return latestSnap;
   }
 
@@ -369,21 +369,19 @@
     const wrap = doc.querySelector?.('.ag-cs-quota-wrap');
     if (!wrap) return;
 
-    const refBtn = wrap.querySelector('.ag-cs-quota-refresh');
-    if (refBtn && !boundRefreshBtns.has(refBtn)) {
-      boundRefreshBtns.add(refBtn);
-      refBtn.addEventListener('click', () => { void sampleOfficialQuota(doc, true); });
-    }
-
     const store = latestSnap?.store || readLedgerStore();
     const ak = latestSnap?.accountKey || store.activeAccount || Object.keys(store.accounts || {})[0] || '';
     const acct = ak ? store.accounts?.[ak] : null;
     if (!acct || !acct.last || Object.keys(acct.last).length === 0) {
-      void sampleOfficialQuota(doc, false);
+      const win = doc.defaultView || G;
+      const cachedSnap = win?.__agPrismLatestQuotaSnap || win?.__agPrismTelemetry?.getLatestSnapshot?.() || null;
+      if (cachedSnap) {
+        const res = ingestSnapshot(cachedSnap, doc);
+        if (!res) return;
+      }
       return;
     }
 
-    // 1. Account header banner above .ag-cs-quota-grid
     let acctBar = wrap.querySelector(':scope > .ag-ink-q-acct');
     if (!acctBar) {
       acctBar = mk(doc, 'div', 'ag-ink-q-acct');
@@ -403,7 +401,6 @@
     acctBar.appendChild(al);
     acctBar.appendChild(ar);
 
-    // 2. Daily quota consumption card below .ag-cs-quota-grid
     let daily = wrap.querySelector(':scope > .ag-ink-q-daily');
     if (!daily) {
       daily = mk(doc, 'div', 'ag-ink-q-daily');
@@ -415,7 +412,6 @@
     const { days, poolOrder } = buildDaySeries(acct, rangeDays, Date.now());
     const todayRec = days[days.length - 1] || { byPool: {}, sum: 0 };
 
-    // Card header + legend + 7d/14d switcher
     const hd = mk(doc, 'div', 'ag-ink-q-hd');
     const hdL = mk(doc, 'div', 'ag-ink-q-hd-l');
     hdL.appendChild(mk(doc, 'span', 'ag-ink-q-title', '每日账号额度消耗（周额度 %）'));
@@ -446,7 +442,6 @@
     hd.appendChild(hdL); hd.appendChild(hdR);
     daily.appendChild(hd);
 
-    // Per-pool KPI cards: Today's recorded delta + Current week's official total used/remaining
     const kpis = mk(doc, 'div', 'ag-ink-q-kpis');
     for (let i = 0; i < poolOrder.length; i++) {
       const pid = poolOrder[i], lastP = acct.last[pid];
@@ -469,7 +464,6 @@
     }
     daily.appendChild(kpis);
 
-    // Date-dimension stacked bar chart
     const maxSum = Math.max(0.05, ...days.map((d) => d.sum));
     const chart = mk(doc, 'div', 'ag-ink-q-chart');
     chart.style.gridTemplateColumns = 'repeat(' + days.length + ',minmax(0,1fr))';
@@ -480,7 +474,6 @@
       col.appendChild(mk(doc, 'span', 'ag-ink-q-val', day.sum > 0.0005 ? fmtPct(day.sum, false) : ''));
 
       const track = mk(doc, 'div', 'ag-ink-q-track');
-      // Stack pools bottom-up (render reverse order inside column flex-end)
       for (let j = poolOrder.length - 1; j >= 0; j--) {
         const pid = poolOrder[j], v = day.byPool[pid] || 0;
         if (v <= 0) continue;
@@ -498,7 +491,7 @@
     daily.appendChild(chart);
 
     daily.appendChild(mk(doc, 'div', 'ag-ink-q-note',
-      '基于官方周额度（Weekly）实时剩余比例按日差分累计 · 跨设备自动汇总 · 从启用时刻起逐日记录'));
+      '基于官方周额度（Weekly）实时剩余比例按日差分累计 · 复用底座快照 · 从启用时刻起逐日记录'));
   }
 
   function mountStyle(doc) {
@@ -529,7 +522,6 @@
                 if (!n || n.nodeType !== 1) continue;
                 if (n.classList?.contains?.('ag-cs-quota-wrap') || n.querySelector?.('.ag-cs-quota-wrap')) {
                   renderIntoQuotaTab(doc);
-                  void sampleOfficialQuota(doc, false);
                   return;
                 }
               }
@@ -539,24 +531,11 @@
         } catch { bodyObs = null; }
       }
     }
-    const win = doc?.defaultView || G;
-    if (!bootTimer && win?.setTimeout) {
-      bootTimer = win.setTimeout(() => { bootTimer = 0; if (active && !destroyed) void sampleOfficialQuota(doc, false); }, 1500);
-    }
-    if (!pollTimer && win?.setInterval) {
-      pollTimer = win.setInterval(() => {
-        if (!active || destroyed || doc?.hidden) return;
-        void sampleOfficialQuota(doc, false);
-      }, 180000);
-    }
   }
 
   function teardownDom(doc) {
     const d = doc || mountedDoc || (typeof document !== 'undefined' ? document : null);
-    const win = d?.defaultView || G;
     if (bodyObs) { try { bodyObs.disconnect(); } catch {} bodyObs = null; }
-    if (bootTimer && win?.clearTimeout) { try { win.clearTimeout(bootTimer); } catch {} bootTimer = 0; }
-    if (pollTimer && win?.clearInterval) { try { win.clearInterval(pollTimer); } catch {} pollTimer = 0; }
     if (!d) return;
     try { d.getElementById?.(STYLE_ID)?.remove?.(); } catch {}
     try { d.getElementById?.(TIP_ID)?.remove?.(); } catch {}
@@ -575,6 +554,9 @@
       active = true;
       mountStyle(doc);
       startWatchers(doc);
+      const win = doc.defaultView || G;
+      const snap = win?.__agPrismLatestQuotaSnap || win?.__agPrismTelemetry?.getLatestSnapshot?.() || null;
+      if (snap) ingestSnapshot(snap, doc);
       renderIntoQuotaTab(doc);
     } else {
       active = false;
@@ -586,7 +568,6 @@
   function destroy(doc) {
     destroyed = true;
     active = false;
-    cachedLs = null;
     teardownDom(doc);
     mountedDoc = null;
   }
@@ -604,8 +585,10 @@
     QUOTA_CSS,
     LEDGER_KEY,
     extractOfficialQuotaSample,
+    extractQuotaSampleFromSnapshot,
     recordQuotaSample,
     buildDaySeries,
+    ingestSnapshot,
     sampleOfficialQuota,
     renderIntoQuotaTab,
     sync,

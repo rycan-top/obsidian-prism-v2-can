@@ -64,6 +64,9 @@ const CONFIG_SCHEMA = Object.freeze({
   targetFps: Object.freeze({ type: 'enum', values: Object.freeze(['60', '120', '180', 'native']), default: '180' }),
   telemetryModule: Object.freeze({ type: 'enum', values: AUTO_ON_OFF_VALUES, default: 'auto', coerceBoolToOnOff: true }),
   telemetryQuotaMode: Object.freeze({ type: 'enum', values: Object.freeze(['compact', 'both']), default: 'compact' }),
+  telemetryDisableProcessScan: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'strictOn' }),
+  quotaRefreshCooldownSec: Object.freeze({ type: 'integer', default: 60, min: 60, max: 600, inValidators: false }),
+  usageSyncDir: Object.freeze({ type: 'string', default: '', maxLength: 512 }),
   effortSliderModule: Object.freeze({ type: 'enum', values: AUTO_ON_OFF_VALUES, default: 'auto', coerceBoolToOnOff: true }),
   effortMemory: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
   periodicModelPicker: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
@@ -261,7 +264,7 @@ function reconcileConfigAliases(raw) {
     if (normMascot !== null) out.mascot = normMascot;
   }
 
-  for (const strKey of ['chatFontCustom', 'codeFontCustom']) {
+  for (const strKey of ['chatFontCustom', 'codeFontCustom', 'usageSyncDir']) {
     if (has(strKey)) {
       const maxLen = CONFIG_SCHEMA[strKey].maxLength || 160;
       out[strKey] = typeof out[strKey] === 'string' ? out[strKey].replace(/[\0\r\n]/g, '').slice(0, maxLen) : '';

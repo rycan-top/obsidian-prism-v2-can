@@ -585,10 +585,10 @@ enum CdpHelper {
     private static let canonicalLangValues = ["auto", "zh-CN", "zh-TW", "en", "ja", "ko", "es", "fr", "de", "tr"]
     private static let onOffValues = ["on", "off"]
     private static let autoOnOffValues = ["auto", "on", "off"]
-    private static let strictOnBoolKeys = ["ignoreReducedMotion", "sidebarCompact", "codeLigatures", "autoArchiveOnExit"]
+    private static let strictOnBoolKeys = ["ignoreReducedMotion", "telemetryDisableProcessScan", "sidebarCompact", "codeLigatures", "autoArchiveOnExit"]
     private static let notOffBoolKeys = ["smoothCaret", "contextMenu"]
 
-    // 单源声明式 Schema 表（与 src/config/schema.cjs 全部 54 键 100% 对齐：40 枚举 + 9 非可选布尔 + 2 字符串 + 1 整数 + 2 可选受控布尔）
+    // Schema (57 keys)
     private static let enumSchemaSpecs: [(String, String, String)] = [
         ("language", "auto", "L"), ("lang", "auto", "L"),
         ("palette", "obsidian", "host,obsidian,warm,claude,ink"), ("lightPreset", "crystal", "crystal,alabaster"),
@@ -610,9 +610,9 @@ enum CdpHelper {
         ("sidebarStudio", "off", "O"), ("hostLocalization", "auto", "A"),
         ("autoUpdate", "off", "O"), ("updateChannel", "stable", "stable,beta"),
     ]
-    private static let boolSchemaDefaultTrueKeys = ["homeRipple", "composerRestyle", "sidebarRestyle", "smoothCaret", "contextMenu"]
+    private static let boolSchemaDefaultTrueKeys = ["telemetryDisableProcessScan", "homeRipple", "composerRestyle", "sidebarRestyle", "smoothCaret", "contextMenu"]
     private static let boolSchemaDefaultFalseKeys = ["ignoreReducedMotion", "sidebarCompact", "codeLigatures", "autoArchiveOnExit"]
-    private static let stringSchemaKeys = ["chatFontCustom", "codeFontCustom"]
+    private static let stringSchemaKeys = ["chatFontCustom", "codeFontCustom", "usageSyncDir"]
 
     private static func expandEnumSpec(_ spec: String) -> JsonValue {
         let items: [String]
@@ -629,6 +629,7 @@ enum CdpHelper {
         for k in boolSchemaDefaultTrueKeys { d[k] = .bool(true) }
         for k in boolSchemaDefaultFalseKeys { d[k] = .bool(false) }
         for k in stringSchemaKeys { d[k] = .string("") }
+        d["quotaRefreshCooldownSec"] = .int(60)
         d["pollIntervalMs"] = .int(2500)
         return d
     }
@@ -698,14 +699,14 @@ enum CdpHelper {
         }
     }
 
-    private static func sanitizeCustomFont(_ value: JsonValue) -> String {
+    private static func sanitizeCustomFont(_ value: JsonValue, maxLen: Int = 160) -> String {
         guard let raw = value.stringValue else { return "" }
         var out = ""
         var u16 = 0
         for sc in raw.unicodeScalars {
             if sc == "\0" || sc == "\r" || sc == "\n" { continue }
             let cost = sc.utf16.count
-            if u16 + cost > 160 { break }
+            if u16 + cost > maxLen { break }
             out.unicodeScalars.append(sc)
             u16 += cost
         }
@@ -794,7 +795,9 @@ enum CdpHelper {
         }
         if let cf = out["chatFontCustom"] { out["chatFontCustom"] = .string(sanitizeCustomFont(cf)) }
         if let kf = out["codeFontCustom"] { out["codeFontCustom"] = .string(sanitizeCustomFont(kf)) }
+        if let ud = out["usageSyncDir"] { out["usageSyncDir"] = .string(sanitizeCustomFont(ud, maxLen: 512)) }
         if let pv = out["pollIntervalMs"], let iv = extractSchemaInteger(pv) { out["pollIntervalMs"] = .int(iv) }
+        if let cv = out["quotaRefreshCooldownSec"], let iv = extractSchemaInteger(cv) { out["quotaRefreshCooldownSec"] = .int(iv) }
         return out
     }
 
@@ -812,6 +815,10 @@ enum CdpHelper {
                 if case .null = v { continue }
                 if k == "pollIntervalMs" {
                     if let iv = extractSchemaInteger(v), iv >= 500 && iv <= 60000 { cfg[k] = .int(iv) }
+                    continue
+                }
+                if k == "quotaRefreshCooldownSec" {
+                    if let iv = extractSchemaInteger(v), iv >= 60 && iv <= 600 { cfg[k] = .int(iv) }
                     continue
                 }
                 if k == "autoPromptCdpRelaunch" || k == "autoRelaunchOnBareLaunch" {
@@ -848,6 +855,10 @@ enum CdpHelper {
             guard let iv = extractSchemaInteger(value) else { return false }
             return iv >= 500 && iv <= 60000
         }
+        if key == "quotaRefreshCooldownSec" {
+            guard let iv = extractSchemaInteger(value) else { return false }
+            return iv >= 60 && iv <= 600
+        }
         if key == "autoPromptCdpRelaunch" || key == "autoRelaunchOnBareLaunch" {
             if case .bool = value { return true }
             return false
@@ -860,7 +871,8 @@ enum CdpHelper {
                 return false
             }
             if ruleStr == "string" {
-                guard let sv = value.stringValue, sv.utf16.count <= 160 else { return false }
+                let maxLen = key == "usageSyncDir" ? 512 : 160
+                guard let sv = value.stringValue, sv.utf16.count <= maxLen else { return false }
                 return !sv.unicodeScalars.contains { $0 == "\0" || $0 == "\r" || $0 == "\n" }
             }
             return false

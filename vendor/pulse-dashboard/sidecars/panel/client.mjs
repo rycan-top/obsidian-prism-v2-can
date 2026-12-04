@@ -84,7 +84,7 @@ export function serverFromDiscovery(log, processes) {
 }
 
 export class AntigravityClient {
-  constructor({ paths = platformPaths, readLog = readFile, logStat = stat, processes = discoverProcesses, now = Date.now, onRpc = null, cdpPort = null, debugPort = null, rendererRpc = null, scopeResolver = null } = {}) {
+  constructor({ paths = platformPaths, readLog = readFile, logStat = stat, processes = discoverProcesses, now = Date.now, onRpc = null, cdpPort = null, debugPort = null, rendererRpc = null, scopeResolver = null, disableCsrfProcessScan = false, quotaCooldownMs = undefined } = {}) {
     this.paths = paths;
     this.readLog = readLog;
     this.logStat = logStat;
@@ -94,12 +94,13 @@ export class AntigravityClient {
     this.cdpPort = cdpPort ?? debugPort ?? null;
     this.rendererRpc = typeof rendererRpc === 'function' ? rendererRpc : null;
     this.scopeResolver = typeof scopeResolver === 'function' ? scopeResolver : null;
+    this.disableCsrfProcessScan = disableCsrfProcessScan;
     this._scopedDiscovery = new Map();
     this._proxyTrajCache = new Map();
     this._proxyTrajInFlight = new Map();
     this.agent = new HttpAgent({ keepAlive: true, keepAliveMsecs: 15000, maxSockets: 2, maxFreeSockets: 2, timeout: 25000 });
     this.reader = new TrajectoryReader(this);
-    this._quotaForceRefreshGuard = new QuotaForceRefreshGuard({ now: this.now });
+    this._quotaForceRefreshGuard = new QuotaForceRefreshGuard({ now: this.now, ...(quotaCooldownMs !== undefined ? { cooldownMs: quotaCooldownMs } : {}) });
   }
   server = null;
   discoveredAt = 0;
@@ -211,6 +212,12 @@ export class AntigravityClient {
         } catch {}
       }
       throw new Error(`远程窗口 ${scope} 渲染器通道暂不可用`);
+    }
+    if (typeof this.disableCsrfProcessScan === 'function' ? this.disableCsrfProcessScan() : this.disableCsrfProcessScan) {
+      if (typeof this.rendererRpc === 'function') {
+        try { if ((await this.rendererRpc('Probe', {}))?.available) { slot.server = { port: 0, csrf: '', pid: cdpPort || 1, mode: 'renderer-proxy' }; slot._proxyCdpPort = cdpPort ?? null; slot.discoveredAt = this.now(); return slot.server; } } catch {}
+      }
+      throw new Error('已禁用进程扫描且渲染器通道暂不可用');
     }
     // 120s TTL 到期后优先用轻量 Probe 复用既有 renderer-proxy，满 15m 再重扫 OS 进程表
     const nowTs = this.now();

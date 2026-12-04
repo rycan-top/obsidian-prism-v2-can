@@ -514,10 +514,10 @@ test('Phase 4D: settings-panel schema aligns with schema.cjs, cdp.js prunes 8 zo
   assert.equal(rootAttrs.get('data-theme'), 'dark', 'REMOVE_EXPRESSION must NEVER delete host documentElement[data-theme]');
 });
 
-test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 54 keys in src/config/schema.cjs', () => {
+test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 57 keys in src/config/schema.cjs', () => {
   const schema = cdp.CONFIG_SCHEMA;
   const allSchemaKeys = Object.keys(schema).sort();
-  assert.equal(allSchemaKeys.length, 54, 'CONFIG_SCHEMA expected 54 keys');
+  assert.equal(allSchemaKeys.length, 57, 'CONFIG_SCHEMA expected 57 keys');
 
   const canonicalLangs = [...schema.language.values];
   const autoOnOff = ['auto', 'on', 'off'];
@@ -564,6 +564,8 @@ test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 
     }
     assert.match(src, patterns.pollDefault, `${label} must set default pollIntervalMs = 2500`);
     defaults.pollIntervalMs = 2500;
+    assert.match(src, patterns.cooldownDefault, `${label} must set default quotaRefreshCooldownSec = 60`);
+    defaults.quotaRefreshCooldownSec = 60;
 
     // Bidirectional 1:1 parity for all 52 non-optional keys & defaults and all 51 validators
     assert.deepEqual(Object.keys(defaults).sort(), Object.keys(cdp.DEFAULT_CONFIG).sort(), `${label} default keys must match DEFAULT_CONFIG 1:1`);
@@ -596,6 +598,7 @@ test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 
     boolFalse: /BoolSchemaDefaultFalseKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
     strKeys: /StringSchemaKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
     pollDefault: /d\["pollIntervalMs"\]\s*=\s*2500L;/,
+    cooldownDefault: /d\["quotaRefreshCooldownSec"\]\s*=\s*60L;/,
     strictOn: /StrictOnBoolKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
     notOff: /NotOffBoolKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
     boolToOnOff: /BoolToOnOffKeys\s*=\s*new\s+string\[\]\s*\{([^}]+)\}/,
@@ -617,6 +620,7 @@ test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 
     boolFalse: /boolSchemaDefaultFalseKeys\s*=\s*\[([^\]]+)\]/,
     strKeys: /stringSchemaKeys\s*=\s*\[([^\]]+)\]/,
     pollDefault: /d\["pollIntervalMs"\]\s*=\s*\.int\(2500\)/,
+    cooldownDefault: /d\["quotaRefreshCooldownSec"\]\s*=\s*\.int\(60\)/,
     strictOn: /strictOnBoolKeys\s*=\s*\[([^\]]+)\]/,
     notOff: /notOffBoolKeys\s*=\s*\[([^\]]+)\]/,
     boolToOnOff: /for k in \[([^\]]+)\] \{\s*\n\s*if let v = out\[k\], case \.bool/,

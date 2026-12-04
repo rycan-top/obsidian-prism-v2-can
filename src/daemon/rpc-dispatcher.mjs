@@ -14,6 +14,7 @@ import {
   WALLPAPER_ALLOWED_ACTIONS,
   SUGGESTER_MAX_PAYLOAD_BYTES,
   SUGGESTER_ALLOWED_ACTIONS,
+  USAGE_CACHE_MAX_BYTES,
 } from './constants.mjs';
 import { serializeJsonForEval, formatJsonArgForEval } from './fs-atomic.mjs';
 import { isAutomatedTestRuntime } from './pid-lock.mjs';
@@ -387,22 +388,37 @@ async function handleThoughtBinding(rpc, entry, payload, executionContextId) {
 }
 
 async function handleUsageBinding(rpc, entry, payload, executionContextId) {
-  if (typeof payload !== 'string' || payload.length > 65536) return;
+  if (typeof payload !== 'string') return;
+  const maxBytes = payload.includes('import-ledger') ? USAGE_CACHE_MAX_BYTES : 65536;
+  if (payload.length > maxBytes || Buffer.byteLength(payload, 'utf8') > maxBytes) return;
   let parsed;
   try { parsed = JSON.parse(payload); } catch { return; }
   const reqId = parsed && Number.isSafeInteger(parsed.id) ? parsed.id : null;
   if (reqId === null) return;
+  const action = typeof parsed.action === 'string' && parsed.action ? parsed.action : 'fetch-batch';
+  if (action !== 'import-ledger' && Buffer.byteLength(payload, 'utf8') > 65536) return;
   const tel = rpc.telemetrySubsystem;
   tel.beginActivity();
   let result;
   try {
     const reqScopeKey = typeof parsed.scopeKey === 'string' && parsed.scopeKey.trim() ? parsed.scopeKey.trim() : '';
-    result = await tel.fetchUsageRollupBatch(parsed.items, {
-      action: parsed.action || 'fetch-batch',
-      includeSummaries: Boolean(parsed.includeSummaries),
-      entry,
-      ...(reqScopeKey ? { scopeKey: reqScopeKey } : {}),
-    });
+    const effScope = reqScopeKey || tel.resolveEntryScopeKey?.(entry) || 'local';
+    if (action === 'export-ledger') {
+      result = tel.exportUsageLedger(effScope);
+    } else if (action === 'import-ledger') {
+      result = await tel.importUsageLedger(parsed.ledger ?? parsed.payload ?? parsed.data, effScope);
+    } else if (action === 'sync-ledger-dir') {
+      result = await tel.syncUsageLedgerDir(effScope, { force: parsed.force !== false, ...(typeof parsed.syncDir === 'string' ? { syncDir: parsed.syncDir } : {}) });
+    } else if (action === 'get-turn-usage') {
+      result = await tel.fetchTurnUsage(parsed.cascadeId || parsed.id || '', { entry, ...(reqScopeKey ? { scopeKey: reqScopeKey } : {}) });
+    } else {
+      result = await tel.fetchUsageRollupBatch(parsed.items, {
+        action,
+        includeSummaries: Boolean(parsed.includeSummaries),
+        entry,
+        ...(reqScopeKey ? { scopeKey: reqScopeKey } : {}),
+      });
+    }
   } catch (err) {
     result = { ok: false, error: sanitizeSecretText(err?.message || err), records: [] };
   } finally {

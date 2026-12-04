@@ -32,6 +32,10 @@ import {
   rememberDiscoveredSubagentList,
   fetchBackendTrajectorySummaries,
   fetchUsageRollupBatch,
+  fetchTurnUsage,
+  exportUsageLedger,
+  importUsageLedger,
+  syncUsageLedgerDir,
 } from './telemetry-service.mjs';
 
 export class TelemetrySubsystem {
@@ -79,9 +83,33 @@ export class TelemetrySubsystem {
     this._telemetryDataDir = '';
     this._discoveredSubagentsByScope = null;
     this._rendererModelLabels = null;
+    this._ledgerMachineId = '';
+    this._ledgerSyncLastAt = new Map();
+    this._ledgerPeerFileSigs = new Map();
+    this._ledgerOwnDigestMap = new Map();
     this._quotaForceRefreshGuard = new QuotaForceRefreshGuard({
+      cooldownMs: () => this.resolveQuotaCooldownMs(),
       ...(typeof quotaCooldownNow === 'function' ? { now: quotaCooldownNow } : {}),
     });
+  }
+
+  isProcessScanDisabled() {
+    try {
+      const cfg = this._getCdp?.()?.readConfig?.();
+      if (cfg && typeof cfg.telemetryDisableProcessScan === 'boolean') return cfg.telemetryDisableProcessScan;
+      if (cfg && typeof cfg.telemetryDisableProcessScan === 'string') {
+        return cfg.telemetryDisableProcessScan === 'on' || cfg.telemetryDisableProcessScan === 'true';
+      }
+    } catch {}
+    return true;
+  }
+
+  resolveQuotaCooldownMs() {
+    try {
+      const sec = Number(this._getCdp?.()?.readConfig?.()?.quotaRefreshCooldownSec);
+      if (Number.isFinite(sec) && sec >= 60) return Math.min(600_000, Math.round(sec * 1000));
+    } catch {}
+    return 60_000;
   }
 
   setRootDir(dir) {
@@ -172,6 +200,10 @@ export class TelemetrySubsystem {
     return fetchBackendTrajectorySummaries(this, client, usageCore, force, ctx);
   }
   fetchUsageRollupBatch(rawItems, opts = {}) { return fetchUsageRollupBatch(this, rawItems, opts); }
+  fetchTurnUsage(cascadeId, opts = {}) { return fetchTurnUsage(this, cascadeId, opts); }
+  exportUsageLedger(scopeKey = 'local', opts = {}) { return exportUsageLedger(this, scopeKey, opts); }
+  importUsageLedger(payload, scopeKey = 'local', opts = {}) { return importUsageLedger(this, payload, scopeKey, opts); }
+  syncUsageLedgerDir(scopeKey = 'local', opts = {}) { return syncUsageLedgerDir(this, scopeKey, opts); }
 
   async disposeAll() {
     this.flushUsageDiskCache();

@@ -155,6 +155,8 @@ export async function ensureMetricsCollector(tel) {
   tel._lazyStore = new MetricsStore({
     dataDir: telemetryDataDir,
     rendererRpc: (m, b) => tel.invokeRendererLsRpc(m, b, { scopeKey: 'local' }),
+    disableCsrfProcessScan: () => tel.isProcessScanDisabled(),
+    quotaCooldownMs: () => tel.resolveQuotaCooldownMs(),
     ...(activePort ? { cdpPort: activePort } : {}),
   });
   return ensureMetricsCollector(tel);
@@ -177,6 +179,8 @@ export async function ensureLsClient(tel) {
   tel._lazyLsClient = new AntigravityClient({
     rendererRpc: (m, b) => tel.invokeRendererLsRpc(m, b),
     scopeResolver: () => tel.resolveActiveRpcScope(),
+    disableCsrfProcessScan: () => tel.isProcessScanDisabled(),
+    quotaCooldownMs: () => tel.resolveQuotaCooldownMs(),
     ...(activePort ? { cdpPort: activePort } : {}),
   });
   return tel._lazyLsClient;

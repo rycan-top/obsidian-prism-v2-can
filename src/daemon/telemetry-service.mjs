@@ -17,6 +17,13 @@ import {
   createScopedRendererClient,
 } from './telemetry-scope.mjs';
 import { getUsageDiskCacheScope, putUsageDiskCache } from './telemetry-cache.mjs';
+import {
+  exportUsageLedger,
+  importUsageLedger,
+  syncUsageLedgerDir,
+} from './telemetry-ledger-sync.mjs';
+
+export { exportUsageLedger, importUsageLedger, syncUsageLedgerDir };
 
 const require = createRequire(import.meta.url);
 
@@ -434,6 +441,10 @@ export async function fetchUsageRollupBatch(tel, rawItems, opts = {}) {
     const diskCache = allowDiskCache ? getUsageDiskCacheScope(tel, scopeKey, false) : new Map();
 
     if (action === 'list-summaries') {
+      if (allowDiskCache) {
+        await syncUsageLedgerDir(tel, scopeKey).catch(() => null);
+      }
+      const activeDiskCache = allowDiskCache ? getUsageDiskCacheScope(tel, scopeKey, false) : diskCache;
       const cachedRecords = [];
       const presentIds = new Set();
       for (const s of backendPack.list) {
@@ -441,12 +452,12 @@ export async function fetchUsageRollupBatch(tel, rawItems, opts = {}) {
         if (!sid) continue;
         const lowerId = sid.toLowerCase();
         presentIds.add(lowerId);
-        const hit = diskCache.get(lowerId);
+        const hit = activeDiskCache.get(lowerId);
         if (hit?.record?.days) {
           cachedRecords.push({ id: sid, mode: 'full', record: sanitizeUsageRecord(sid, hit.record) });
         }
       }
-      for (const [key, hit] of diskCache.entries()) {
+      for (const [key, hit] of activeDiskCache.entries()) {
         if (presentIds.has(key)) continue;
         if (hit?.record?.days && hasRealUsageRecord(hit.record)) {
           const cleanArchived = sanitizeUsageRecord(hit.record.cascadeId || key, hit.record);
@@ -718,5 +729,55 @@ export async function fetchUsageRollupBatch(tel, rawItems, opts = {}) {
       }
     }
     return wantSummaries ? { ok: true, scopeKey, records, summaries: backendPack.list } : { ok: true, scopeKey, records };
+  });
+}
+
+export async function fetchTurnUsage(tel, rawCascadeId, opts = {}) {
+  const cid = String(rawCascadeId || '').trim();
+  if (!GUID_RE.test(cid)) {
+    return { ok: false, error: 'invalid_cascade_id', generatorMetadata: [], modelLabels: {} };
+  }
+  const entry = opts?.entry || null;
+  const scopeKey = resolveUsageScopeKey({
+    explicitScopeKey: opts?.scopeKey || '',
+    entry,
+  });
+  const routeState = { owner: tel, preferredEntry: entry, scopeKey };
+
+  return RPC_ROUTE_STORAGE.run(routeState, async () => {
+    try {
+      const hasEntrySession = Boolean(entry && entry.session && !entry.session.closed);
+      const entryScopeVerified = Boolean(entry && entry._usageScopeVerified === true);
+      const client =
+        hasEntrySession && (scopeKey !== 'local' || !entryScopeVerified)
+          ? createScopedRendererClient(tel, entry, scopeKey, { strictEntry: !entryScopeVerified })
+          : await tel.ensureLsClient();
+      const traj =
+        typeof client?.trajectory === 'function'
+          ? await client.trajectory(cid, { force: false, scopeKey })
+          : await fetchFullGeneratorMetadata(client, cid);
+      const gms = Array.isArray(traj?.trajectory?.generatorMetadata) ? traj.trajectory.generatorMetadata : [];
+      const modelLabels = {};
+      if (tel?._rendererModelLabels instanceof Map) {
+        for (const [k, v] of tel._rendererModelLabels.entries()) {
+          if (k && typeof v === 'string' && v) modelLabels[String(k)] = v;
+        }
+      }
+      for (const gm of gms) {
+        const cm = gm?.chatModel;
+        const dn = typeof cm?.modelDisplayName === 'string' ? cm.modelDisplayName.trim() : '';
+        if (!dn) continue;
+        if (cm.model !== undefined && cm.model !== null) modelLabels[String(cm.model)] = dn;
+        if (cm.usage?.model !== undefined && cm.usage?.model !== null) modelLabels[String(cm.usage.model)] = dn;
+      }
+      return { ok: true, cascadeId: cid.toLowerCase(), generatorMetadata: gms, modelLabels };
+    } catch (err) {
+      return {
+        ok: false,
+        error: sanitizeSecretText(err?.message || 'turn_usage_unavailable'),
+        generatorMetadata: [],
+        modelLabels: {},
+      };
+    }
   });
 }
